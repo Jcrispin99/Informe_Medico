@@ -1,6 +1,7 @@
 namespace InfMen.Dominio.Reportes;
 
-public sealed record Aviso(string Regla, string Mensaje);
+/// <summary>Los códigos son los indicadores que conviene revisar.</summary>
+public sealed record Aviso(string Regla, string Mensaje, IReadOnlyList<string> Codigos);
 
 /// <summary>
 /// Números que no cuadran entre sí (reglas A1 a A9 de PLAN.md). No impiden enviar: pueden tener una buena razón.
@@ -31,21 +32,22 @@ public static class Avisos
 
     private static IEnumerable<Aviso> RevisarTopes(Func<string, long?> valor) =>
         from tope in Topes
-        let pasados = tope.Partes.Where(parte => valor.Suma(parte) > valor.Suma(tope.Total)).Select(parte => string.Join(" + ", parte)).ToList()
+        let pasados = tope.Partes.Where(parte => valor.Suma(parte) > valor.Suma(tope.Total)).ToList()
         where pasados.Count > 0
-        select new Aviso(tope.Regla, $"{tope.Mensaje} Revisa {string.Join(", ", pasados)}.");
+        select new Aviso(
+            tope.Regla, $"{tope.Mensaje} Revisa {string.Join(", ", pasados.Select(parte => string.Join(" + ", parte)))}.", [.. pasados.SelectMany(parte => parte).Distinct()]);
 
     private static IEnumerable<Aviso> RevisarDescansos(Func<string, long?> valor)
     {
         if (valor.Suma(Grupos.DiasDeDescanso) > 0 && valor("6.6") == 0)
-            yield return new Aviso("A7", "Hay días de descanso médico, pero ningún descanso. Revisa 6.6.");
+            yield return new Aviso("A7", "Hay días de descanso médico, pero ningún descanso. Revisa 6.6.", ["6.6"]);
         if (valor("6.3") > 0 && valor("8.1") == 0)
-            yield return new Aviso("A8", "Hay días de descanso por accidente de trabajo, pero ningún accidente. Revisa 6.3 y 8.1.");
+            yield return new Aviso("A8", "Hay días de descanso por accidente de trabajo, pero ningún accidente. Revisa 6.3 y 8.1.", ["6.3", "8.1"]);
     }
 
     private static IEnumerable<Aviso> RevisarTrabajadores(long? ahora, long? antes)
     {
         if (antes > 0 && Math.Abs(ahora - antes ?? 0) > antes * CambioQueLlamaLaAtencion)
-            yield return new Aviso("A9", $"El total de trabajadores pasó de {antes} a {ahora}. Revisa {Grupos.Trabajadores}.");
+            yield return new Aviso("A9", $"El total de trabajadores pasó de {antes} a {ahora}. Revisa {Grupos.Trabajadores}.", [Grupos.Trabajadores]);
     }
 }

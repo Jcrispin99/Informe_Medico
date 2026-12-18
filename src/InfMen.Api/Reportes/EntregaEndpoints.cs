@@ -82,7 +82,7 @@ public static class EntregaEndpoints
             resumen.Id, resumen.ReporteId, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
             [.. indicadores.Select(i => Campo(hoja, i))],
             [.. entrega.Avisos(indicadores, hoja.Anterior?.Trabajadores).Select(a => new AvisoDeEntrega(
-                a.Regla, a.Mensaje, entrega.Explicaciones.FirstOrDefault(e => e.Regla == a.Regla)?.Texto))]);
+                a.Regla, a.Mensaje, a.Codigos, entrega.Explicaciones.FirstOrDefault(e => e.Regla == a.Regla)?.Texto))]);
     }
 
     private static ValorDto Campo(Hoja hoja, Indicador indicador)

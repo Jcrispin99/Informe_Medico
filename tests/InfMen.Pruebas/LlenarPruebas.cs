@@ -214,14 +214,14 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
         await SinActividad(ana, id);
 
         var conAviso = await (await Guardar(ana, id, ("1.3.2", 3))).Leer<EntregaDetalle>();
-        Assert.Equal("A1", conAviso.Avisos.Single().Regla);
+        Assert.Equal(("A1", "1.3.2"), (conAviso.Avisos.Single().Regla, conAviso.Avisos.Single().Codigos.Single()));
         await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "A1");
         await Enviar(ana, id, ("A1", " ")).Rechaza(HttpStatusCode.BadRequest, "A1");
         await Enviar(ana, id, ("A1", new string('x', 501))).Rechaza(HttpStatusCode.BadRequest, "la explicación de A1 admite hasta 500");
         await Enviar(ana, id, ("A1", "Se citó a cesados de octubre"), ("A7", "No viene al caso")).ContinueWith(r => r.Result.Leer<EntregaDetalle>()).Unwrap();
 
         var aviso = (await Ver(reporte)).Avisos.Single();
-        Assert.Equal("A1", aviso.Regla);
+        Assert.Equal(("A1", "1.3.2"), (aviso.Regla, aviso.Codigos.Single()));
         Assert.Equal(("Persona de prueba", "Se citó a cesados de octubre"), aviso.Explicaciones.Select(e => (e.Medico, e.Texto)).Single());
         Assert.Equal("Se citó a cesados de octubre", (await MiEntrega(ana)).Avisos.Single().Explicacion);
     }

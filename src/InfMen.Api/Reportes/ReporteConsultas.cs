@@ -11,6 +11,8 @@ namespace InfMen.Api.Reportes;
 
 public static class ReporteConsultas
 {
+    private const int MesesDelGrafico = 6;
+
     public static async Task<CatalogoVigente> CargarCatalogoAsync(this InfMenDb db, CancellationToken cancelacion) =>
         new(await db.Secciones.AsNoTracking().Include(s => s.Indicadores).ToListAsync(cancelacion));
 
@@ -51,6 +53,24 @@ public static class ReporteConsultas
                 e.Id, e.RazonSocial, e.OrdenDe(mes) is null ? "No tiene orden de servicio en ese mes." : "Falta abrir el mes."))]);
     }
 
+    /// <summary>Los últimos meses hasta el que se pide, del más antiguo al más nuevo.</summary>
+    public static async Task<List<ExamenesDelMes>> ExamenesPorMesAsync(this InfMenDb db, Mes hasta, CancellationToken cancelacion)
+    {
+        var meses = new List<Mes> { hasta };
+        while (meses.Count < MesesDelGrafico) meses.Insert(0, meses[0].Anterior);
+
+        var hechos = db.Secciones.SelectMany(s => s.Indicadores).Where(i => Grupos.ExamenesHechos.Contains(i.Codigo)).Select(i => i.Id);
+        var totales = await (
+            from reporte in db.Reportes
+            where meses.Contains(reporte.Mes)
+            from entrega in reporte.Entregas
+            where entrega.Estado != EstadoEntrega.Retirada
+            from valor in entrega.Valores
+            where hechos.Contains(valor.IndicadorId)
+            group (long)valor.Cantidad by reporte.Mes).ToDictionaryAsync(g => g.Key, g => g.Sum(), cancelacion);
+        return [.. meses.Select(m => new ExamenesDelMes(m.ToString(), totales.TryGetValue(m, out var total) ? total : null))];
+    }
+
     /// <summary>Nulo si no hay un reporte con ese id entre los que se pasan.</summary>
     public static async Task<ReporteDetalle?> DetallarAsync(this InfMenDb db, IQueryable<Reporte> visibles, int id, CancellationToken cancelacion)
     {
@@ -65,7 +85,7 @@ public static class ReporteConsultas
             [.. consolidado.Lineas.Select(l => new LineaDto(
                 l.Indicador.Codigo, l.Total, [.. l.Partes.Select(p => new ParteDto(p.Entrega.MedicoId, p.Entrega.Medico.Nombre, p.Valor.Cantidad, p.Valor.Detalle))]))],
             consolidado.Calculados,
-            [.. consolidado.Avisos(anterior?.Trabajadores).Select(a => new AvisoDeReporte(a.Regla, a.Mensaje, Explicaciones(reporte, a.Regla)))]);
+            [.. consolidado.Avisos(anterior?.Trabajadores).Select(a => new AvisoDeReporte(a.Regla, a.Mensaje, a.Codigos, Explicaciones(reporte, a.Regla)))]);
     }
 
     public static async Task<List<MovimientoDto>> HistorialAsync(this InfMenDb db, int id, CancellationToken cancelacion) =>

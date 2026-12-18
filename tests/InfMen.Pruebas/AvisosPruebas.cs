@@ -93,6 +93,17 @@ public sealed class AvisosPruebas
     public void Cada_aviso_dice_que_pasa_y_donde_mirar(string valores, string mensaje) =>
         Assert.Matches($"{mensaje}$", Assert.Single(Avisos.Revisar(Valores(valores), 100)).Mensaje);
 
+    [Theory]
+    [InlineData("1.3.2=3 1.3.1=2", "1.3.2")]
+    [InlineData("1.1.1=0 1.1.2=0 1.1.3=0 2.1.1=1 2.5.1=1", "2.1.1 2.5.1")]
+    [InlineData("0.2=100 4.1=60 4.2=50", "4.1 4.2")]
+    [InlineData("0.2=100 4.1=101 4.2=0", "4.1 4.2")]
+    [InlineData("6.1=0 6.2=1 6.3=0 6.4=0 6.5=0 6.6=0", "6.6")]
+    [InlineData("6.3=1 8.1=0", "6.3 8.1")]
+    [InlineData("0.2=200", "0.2")]
+    public void Cada_aviso_da_los_codigos_por_revisar_sin_repetir(string valores, string codigos) =>
+        Assert.Equal(codigos, string.Join(" ", Assert.Single(Avisos.Revisar(Valores(valores), 100)).Codigos));
+
     [Fact]
     public void Mientras_falte_un_dato_no_avisa() => Assert.Equal("", Reglas("1.1.1=0 1.1.2=0 2.1.1=9 3.1=5 1.3.2=4 6.2=3 6.3=1", 10));
 

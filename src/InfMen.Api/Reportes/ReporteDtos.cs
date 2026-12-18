@@ -40,6 +40,9 @@ public sealed record EmpresaBreve(int Id, string RazonSocial);
 
 public sealed record Tablero(string Mes, DateOnly Limite, IReadOnlyList<ReporteResumen> Reportes, IReadOnlyList<EmpresaSinReporte> SinReporte);
 
+/// <summary>Exámenes hechos en todas las empresas. Sin total, nadie llenó ese mes.</summary>
+public sealed record ExamenesDelMes(string Mes, long? Total);
+
 public sealed record EmpresaSinReporte(int Id, string RazonSocial, string Motivo);
 
 public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
@@ -56,7 +59,7 @@ public sealed record LineaDto(string Codigo, long? Total, IReadOnlyList<ParteDto
 
 public sealed record ParteDto(int MedicoId, string Medico, int Cantidad, string? Detalle);
 
-public sealed record AvisoDeReporte(string Regla, string Mensaje, IReadOnlyList<ExplicacionDto> Explicaciones);
+public sealed record AvisoDeReporte(string Regla, string Mensaje, IReadOnlyList<string> Codigos, IReadOnlyList<ExplicacionDto> Explicaciones);
 
 public sealed record ExplicacionDto(string Medico, string Texto);
 
@@ -75,4 +78,4 @@ public sealed record EntregaDetalle(
 /// <summary>Un campo por llenar. Sin cantidad, está vacío.</summary>
 public sealed record ValorDto(string Codigo, int? Cantidad, string? Detalle, long? MesAnterior);
 
-public sealed record AvisoDeEntrega(string Regla, string Mensaje, string? Explicacion);
+public sealed record AvisoDeEntrega(string Regla, string Mensaje, IReadOnlyList<string> Codigos, string? Explicacion);

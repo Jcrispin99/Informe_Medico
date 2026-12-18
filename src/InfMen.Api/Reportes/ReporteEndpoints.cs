@@ -17,6 +17,9 @@ public static class ReporteEndpoints
         reportes.MapGet("", (string? mes, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
                 db.TableroAsync(mes is null ? calendario.MesPorReportar : Mes.Crear(mes), cancelacion))
             .RequireAuthorization(Permisos.VerTodo).WithSummary("Tablero del mes: cómo va cada empresa. Sin mes, el último que terminó");
+        reportes.MapGet("examenes", (string? hasta, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
+                db.ExamenesPorMesAsync(hasta is null ? calendario.MesPorReportar : Mes.Crear(hasta), cancelacion))
+            .RequireAuthorization(Permisos.VerTodo).WithSummary("Exámenes hechos en los últimos seis meses, en todas las empresas");
         reportes.MapGet("{id:int}", VerAsync).WithSummary("El reporte sumado, con lo que puso cada médico");
         reportes.MapGet("{id:int}/historial", HistorialAsync).RequireAuthorization(Permisos.VerTodo).WithSummary("Quién hizo qué, cuándo y por qué");
 
