@@ -61,9 +61,9 @@ public sealed class Entrega
         {
             var indicador = permitidos.FirstOrDefault(i => i.Codigo == nuevo.Codigo)
                 ?? throw new ReglaIncumplidaException($"El indicador {nuevo.Codigo} no existe o lo llena solo el médico titular.");
-            var antes = ValorDe(indicador)?.ToString();
+            var antes = Escrito(indicador);
             Poner(indicador, nuevo);
-            var despues = ValorDe(indicador)?.ToString();
+            var despues = Escrito(indicador);
             if (antes != despues) cambios.Add((indicador.Codigo, antes, despues));
         }
 
@@ -109,20 +109,20 @@ public sealed class Entrega
         nueva.Version++;
     }
 
+    private string? Escrito(Indicador indicador) => ValorDe(indicador)?.ToString();
+
     private void Poner(Indicador indicador, ValorNuevo nuevo)
     {
         var detalle = Valor.DetalleValido(indicador, nuevo.Detalle);
-        var actual = ValorDe(indicador);
-        if (nuevo.Cantidad is not { } cantidad)
-        {
-            if (detalle is not null) throw new ReglaIncumplidaException($"Pon primero la cantidad de {indicador.Codigo}.");
-            if (actual is not null) _valores.Remove(actual);
-            return;
-        }
+        if (nuevo.Cantidad is { } cantidad) Escribir(indicador, Valor.CantidadValida(indicador.Codigo, cantidad), detalle);
+        else if (detalle is null) _valores.RemoveAll(v => v.IndicadorId == indicador.Id);
+        else throw new ReglaIncumplidaException($"Pon primero la cantidad de {indicador.Codigo}.");
+    }
 
-        Valor.CantidadValida(indicador.Codigo, cantidad);
-        if (actual is null) _valores.Add(new Valor(indicador.Id, cantidad, detalle));
-        else actual.Cambiar(cantidad, detalle);
+    private void Escribir(Indicador indicador, int cantidad, string? detalle)
+    {
+        if (ValorDe(indicador) is { } actual) actual.Cambiar(cantidad, detalle);
+        else _valores.Add(new Valor(indicador.Id, cantidad, detalle));
     }
 
     private void ExigirQueSePuedaLlenar()

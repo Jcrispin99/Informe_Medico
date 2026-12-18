@@ -75,13 +75,19 @@ public static class EntregaEndpoints
 
     private static EntregaDetalle Detallar(Hoja hoja)
     {
-        var (reporte, entrega, catalogo, anterior) = hoja;
+        var (reporte, entrega, catalogo, _) = hoja;
         var resumen = Resumir(reporte, entrega, catalogo);
         var indicadores = catalogo.QueLlena(resumen.EsTitular);
         return new EntregaDetalle(
             resumen.Id, resumen.ReporteId, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
-            [.. indicadores.Select(i => new ValorDto(i.Codigo, entrega.ValorDe(i)?.Cantidad, entrega.ValorDe(i)?.Detalle, anterior?.ParaComparar(i, entrega.MedicoId)))],
-            [.. entrega.Avisos(indicadores, anterior?.Trabajadores).Select(a => new AvisoDeEntrega(
+            [.. indicadores.Select(i => Campo(hoja, i))],
+            [.. entrega.Avisos(indicadores, hoja.Anterior?.Trabajadores).Select(a => new AvisoDeEntrega(
                 a.Regla, a.Mensaje, entrega.Explicaciones.FirstOrDefault(e => e.Regla == a.Regla)?.Texto))]);
+    }
+
+    private static ValorDto Campo(Hoja hoja, Indicador indicador)
+    {
+        var valor = hoja.Entrega.ValorDe(indicador);
+        return new ValorDto(indicador.Codigo, valor?.Cantidad, valor?.Detalle, hoja.Anterior?.ParaComparar(indicador, hoja.Entrega.MedicoId));
     }
 }

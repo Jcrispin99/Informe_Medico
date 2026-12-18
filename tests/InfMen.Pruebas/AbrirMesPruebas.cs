@@ -1,0 +1,178 @@
+using System.Net;
+using System.Net.Http.Json;
+using InfMen.Api.Comun;
+using InfMen.Api.Empresas;
+using InfMen.Api.Reportes;
+using InfMen.Dominio.Comun;
+using InfMen.Dominio.Reportes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace InfMen.Pruebas;
+
+public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
+{
+    [Fact]
+    public async Task Abrir_crea_un_reporte_por_empresa_con_una_entrega_por_medico()
+    {
+        var (empresa, medicos) = await Preparar(2);
+
+        var reporte = await AbrirPara(empresa);
+
+        Assert.Equal(EstadoReporte.Abierto, reporte.Estado);
+        Assert.Equal(medicos.Select(m => m.Id), reporte.Entregas.Select(e => e.Medico.Id).Order());
+        Assert.Equal((medicos[0].Id, 71), reporte.Entregas.Where(e => e.EsTitular).Select(e => (e.Medico.Id, e.Total)).Single());
+        Assert.Equal((medicos[1].Id, 41), reporte.Entregas.Where(e => !e.EsTitular).Select(e => (e.Medico.Id, e.Total)).Single());
+        Assert.All(reporte.Entregas, e => Assert.Equal((EstadoEntrega.Borrador, 0), (e.Estado, e.Llenos)));
+    }
+
+    [Fact]
+    public async Task Abrir_otra_vez_no_duplica_y_agrega_a_los_medicos_nuevos()
+    {
+        var (empresa, _) = await Preparar();
+        var primero = await AbrirPara(empresa);
+        var nuevo = await Contratar(empresa, Pasado.Ultimo);
+        await Contratar(empresa, Pasado.Ultimo.AddDays(1));
+        await Contratar(empresa, Inicio, Pasado.Primero.AddDays(-1));
+
+        var segundo = await AbrirPara(empresa);
+
+        Assert.Equal(primero.Id, segundo.Id);
+        Assert.Equal(2, segundo.Entregas.Count);
+        Assert.Contains(segundo.Entregas, e => e.Medico.Id == nuevo.Id);
+    }
+
+    [Fact]
+    public async Task Las_empresas_sin_orden_o_sin_abrir_se_muestran_con_el_motivo()
+    {
+        var sinOrden = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Sin orden"))).Leer<EmpresaDetalle>()).Id;
+        var inactiva = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Inactiva"))).Leer<EmpresaDetalle>());
+        await Admin.PutAsJsonAsync($"/api/empresas/{inactiva.Id}", new EmpresaDatos(inactiva.Ruc, "Inactiva", Activa: false));
+        var tablero = await Abrir();
+        var (sinAbrir, _) = await Preparar();
+
+        Assert.Contains("orden de servicio", tablero.SinReporte.Single(e => e.Id == sinOrden).Motivo);
+        Assert.DoesNotContain(tablero.SinReporte, e => e.Id == inactiva.Id);
+        tablero = await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>();
+        Assert.Equal((Pasado.ToString(), Pasado.Limite), (tablero.Mes, tablero.Limite));
+        Assert.Contains("abrir", tablero.SinReporte.Single(e => e.Id == sinAbrir).Motivo);
+        Assert.DoesNotContain(tablero.Reportes, r => r.Empresa.Id == sinAbrir);
+    }
+
+    [Fact]
+    public async Task No_se_abre_un_mes_futuro_pero_si_el_actual()
+    {
+        var actual = Mes.De(Hoy);
+        var siguiente = Mes.De(actual.Ultimo.AddDays(1));
+
+        await Supervisor.PostAsJsonAsync("/api/reportes/abrir", new AbrirDatos(siguiente.ToString())).Rechaza(HttpStatusCode.BadRequest, "todavía no empieza");
+        await Supervisor.PostAsJsonAsync("/api/reportes/abrir", new AbrirDatos("noviembre")).Rechaza(HttpStatusCode.BadRequest, "2026-11");
+        Assert.Equal(actual.ToString(), (await Abrir(actual)).Mes);
+    }
+
+    [Fact]
+    public async Task Un_medico_desactivado_no_recibe_entrega_salvo_que_sea_el_titular()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        var ids = medicos.Select(m => m.Id).ToArray();
+        await Api.ConBase(db => db.Usuarios.Where(u => ids.Contains(u.Id)).ExecuteUpdateAsync(c => c.SetProperty(u => u.Activo, false)));
+
+        Assert.Equal(medicos[0].Id, (await AbrirPara(empresa)).Entregas.Single().Medico.Id);
+    }
+
+    [Fact]
+    public async Task El_reporte_conserva_su_orden_y_su_titular_aunque_la_empresa_cambie()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        var reporte = await AbrirPara(empresa);
+        var orden = (await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.Single().Id;
+
+        await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden}", new OrdenDatos("OS-NUEVA", Inicio, null, medicos[1].Id))).Leer<EmpresaDetalle>();
+        await Abrir();
+
+        var despues = await Ver(reporte.Id);
+        Assert.Equal("OS-1", despues.OrdenNumero);
+        Assert.Equal(medicos[0].Id, despues.Entregas.Single(e => e.EsTitular).Medico.Id);
+    }
+
+    [Fact]
+    public async Task El_sistema_abre_solo_el_mes_anterior()
+    {
+        var (empresa, _) = await Preparar();
+        using var automatica = new AperturaAutomatica(
+            Api.Services.GetRequiredService<IServiceScopeFactory>(), Api.Services.GetRequiredService<Calendario>(), NullLogger<AperturaAutomatica>.Instance);
+
+        await automatica.AbrirMesAnteriorAsync(default);
+
+        var tablero = await (await Supervisor.GetAsync($"/api/reportes?mes={Pasado}")).Leer<Tablero>();
+        Assert.Contains(tablero.Reportes, r => r.Empresa.Id == empresa);
+    }
+
+    [Fact]
+    public async Task Si_otro_abre_el_mes_a_la_vez_se_agrega_solo_lo_que_falta()
+    {
+        var (empresa, _) = await Preparar();
+        var calendario = Api.Services.GetRequiredService<Calendario>();
+        var guardados = 0;
+
+        await Api.ConBase(una => Api.ConBase(async otra =>
+        {
+            una.SavingChanges += (_, _) =>
+            {
+                if (guardados++ == 0) otra.AbrirAsync(Pasado, null, calendario, default).GetAwaiter().GetResult();
+            };
+            await una.AbrirAsync(Pasado, null, calendario, default);
+        }));
+
+        Assert.Equal(2, guardados);
+        Assert.Single((await AbrirPara(empresa)).Entregas);
+    }
+
+    [Fact]
+    public async Task Si_abrir_el_mes_falla_siempre_se_rinde_y_lo_dice()
+    {
+        var intentos = 0;
+
+        await Api.ConBase(async db =>
+        {
+            db.SavingChanges += (_, _) => { intentos++; throw new DbUpdateException(); };
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.AbrirAsync(Pasado, null, Api.Services.GetRequiredService<Calendario>(), default));
+        });
+
+        Assert.Equal(3, intentos);
+    }
+
+    [Fact]
+    public async Task Un_error_al_abrir_solo_queda_en_el_registro_y_no_detiene_al_sistema()
+    {
+        var registro = new RegistroDePrueba();
+        using var automatica = new AperturaAutomatica(new SinBase(), new Calendario(TimeProvider.System), registro);
+
+        await automatica.StartAsync(default);
+
+        Assert.Equal("sin base", (await registro.PrimerError.Task.WaitAsync(TimeSpan.FromSeconds(10))).Message);
+        Assert.False(automatica.ExecuteTask!.IsCompleted);
+        await automatica.StopAsync(default);
+    }
+
+    private sealed class SinBase : IServiceScopeFactory
+    {
+        public IServiceScope CreateScope() => throw new InvalidOperationException("sin base");
+    }
+
+    private sealed class RegistroDePrueba : ILogger<AperturaAutomatica>
+    {
+        public TaskCompletionSource<Exception> PrimerError { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error) PrimerError.TrySetResult(exception!);
+        }
+    }
+}
