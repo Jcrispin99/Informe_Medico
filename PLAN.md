@@ -1,0 +1,475 @@
+# InfMen: reporte mensual de salud ocupacional
+
+**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** plan, todavía sin código
+
+Cada punto lleva una de estas marcas:
+
+- **[C] Confirmado** por el dueño del proyecto.
+- **[S] Supuesto:** se trabaja así mientras nadie diga lo contrario.
+- **[?] Pendiente:** hay que responderlo. Todos están reunidos en la sección 11.
+
+---
+
+## 1. Qué se construye
+
+Un sistema donde los médicos ocupacionales registran, una vez al mes y por empresa, las cantidades de 71 indicadores. El sistema las junta en un reporte por empresa, el supervisor lo revisa y lo cierra, y queda disponible por mes, por año y en Excel.
+
+**Entra en la primera versión**
+
+- Varias empresas, con sus órdenes de servicio y médicos asignados.
+- Llenado mensual por médico y consolidado por empresa.
+- Revisión, devolución, cierre y reapertura.
+- Vista anual y exportación a Excel.
+
+**No entra**
+
+- Registro diario de atenciones. [C]
+- Historias clínicas, nombres, DNI o resultados de trabajadores. [C]
+- Envío automático de correos o avisos.
+
+---
+
+## 2. Decisiones
+
+| # | Tema | Decisión | Marca |
+|---|---|---|---|
+| D1 | Reporte | Uno por empresa y mes. No puede haber dos del mismo mes. | [C] |
+| D2 | Valores | Números enteros, de 0 en adelante. | [C] numéricos, [S] enteros |
+| D3 | Varios médicos | Cada médico llena **su propia entrega** y el sistema las suma. Reemplaza a la versión anterior, donde todos editaban el mismo reporte. | [S] |
+| D4 | Datos de toda la empresa | Los llena solo el **médico titular**, para no contarlos dos veces. | [S] |
+| D5 | Cierre | Lo hace el supervisor o superintendente. | [C] |
+| D6 | Reapertura | Solo el supervisor, escribiendo el motivo. | [S] |
+| D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. | [S] |
+| D8 | Tecnología | React y API REST. | [C] |
+| D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
+
+---
+
+## 3. Cómo se junta la información
+
+Cada indicador tiene dos propiedades. Con ellas el sistema sabe qué sumar y qué no.
+
+**Quién lo llena**
+
+- **M (cada médico):** cada uno pone lo que hizo y el sistema suma.
+- **T (titular):** es un dato de toda la empresa. Hay un solo valor y lo pone el médico titular.
+
+**Cómo se acumula en el año**
+
+- **Suma:** se suman los meses.
+- **Último:** vale el último mes cerrado, porque es una foto de la situación y no algo que ocurrió en el mes.
+
+**Ejemplo.** Una empresa tiene 200 trabajadores y dos médicos. Ana es la titular.
+
+| Indicador | Llena | Ana | Luis | Consolidado |
+|---|---|---|---|---|
+| 1.1.1 Preocupacional: aptos | M | 10 | 15 | **25** |
+| 5.4 Capacitación: vida saludable | M | 1 | 0 | **1** |
+| 0.2 Total de trabajadores | T | 200 | no lo ve | **200**, no 400 |
+
+En el año, los aptos se suman mes a mes. El total de trabajadores es el del último mes cerrado.
+
+De los 71 indicadores, 41 son M y 30 son T. Un médico que no es titular llena solo 41. Si la empresa tiene un único médico, él es el titular y llena los 71.
+
+---
+
+## 4. Catálogo de indicadores
+
+Esta es la parte que más cuidado necesita: si dos médicos entienden distinto un indicador, la suma no sirve. **El médico ocupacional debe validar esta sección antes de programar.** Las definiciones son una propuesta.
+
+### 0. Datos generales
+*De dónde sale: Recursos Humanos de la empresa.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 0.1 | Trabajadores ingresantes | personas | T | Suma | Quienes empezaron a trabajar en el mes |
+| 0.2 | Total de trabajadores | personas | T | Último | Trabajadores activos el último día del mes |
+
+### 1. Exámenes médicos ocupacionales
+*De dónde sale: certificados de aptitud de la clínica. Los cesados salen de Recursos Humanos.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 1.1.1 | Preocupacional: aptos | exámenes | M | Suma | Aptitud emitida en el mes, sin limitación para el puesto |
+| 1.1.2 | Preocupacional: aptos con restricción | exámenes | M | Suma | Puede trabajar con ciertas precauciones |
+| 1.1.3 | Preocupacional: no aptos | exámenes | M | Suma | No apto para ese puesto |
+| 1.2.1 | Anual: aptos | exámenes | M | Suma | Igual que 1.1.1, en examen periódico |
+| 1.2.2 | Anual: aptos con restricción | exámenes | M | Suma | Igual que 1.1.2, en examen periódico |
+| 1.2.3 | Anual: no aptos | exámenes | M | Suma | Igual que 1.1.3, en examen periódico |
+| 1.3.1 | Retiro: trabajadores cesados | personas | T | Suma | Quienes dejaron la empresa en el mes |
+| 1.3.2 | Retiro: exámenes programados (EMOR) | exámenes | T | Suma | Exámenes de retiro citados para el mes |
+| 1.3.3 | Retiro: exámenes ejecutados (EMR) [?] | exámenes | M | Suma | Exámenes de retiro realizados en el mes |
+| 1.4.1 | Reincorporación laboral | exámenes | M | Suma | Evaluaciones para volver tras un descanso prolongado |
+
+### 2. Vigilancia médico ocupacional
+*De dónde sale: informes de la clínica y del laboratorio. Un mismo trabajador puede aparecer en varios indicadores.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 2.1.1 | Audiometrías preocupacionales anormales | exámenes | M | Suma | Resultado anormal en examen de ingreso |
+| 2.1.2 | Audiometrías periódicas anormales | exámenes | M | Suma | Resultado anormal en examen periódico |
+| 2.1.3 | Audiometrías periódicas con STS mayor a 10 dB [?] | exámenes | M | Suma | Cambio frente a la audiometría base, promedio en 2000, 3000 y 4000 Hz |
+| 2.1.4 | Audiometrías con HIR | exámenes | M | Suma | Compatibles con hipoacusia inducida por ruido |
+| 2.2.1 | Espirometrías preocupacionales anormales | exámenes | M | Suma | Resultado anormal en examen de ingreso |
+| 2.2.2 | Espirometrías periódicas anormales | exámenes | M | Suma | Resultado anormal en examen periódico |
+| 2.2.3 | Espirometrías con progresión | exámenes | M | Suma | Empeoraron frente a la anterior |
+| 2.3.1 | Radiografías preocupacionales anormales | exámenes | M | Suma | Resultado anormal en examen de ingreso |
+| 2.3.2 | Radiografías periódicas anormales con progresión [?] | exámenes | M | Suma | Anormales que además empeoraron |
+| 2.4.1 | Musculoesqueléticas preocupacionales anormales | exámenes | M | Suma | Resultado anormal en examen de ingreso |
+| 2.4.2 | Musculoesqueléticas periódicas anormales | exámenes | M | Suma | Resultado anormal en examen periódico |
+| 2.4.3 | Musculoesqueléticas con progresión | exámenes | M | Suma | Empeoraron frente a la anterior |
+| 2.4.4 | Patología osteomuscular relacionada al trabajo | casos | M | Suma | Casos identificados en el mes |
+| 2.5.1 | Preocupacionales con IMC > 30 kg/m² [?] | exámenes | M | Suma | Obesidad en examen de ingreso |
+| 2.5.2 | Periódicas con IMC > 30 kg/m² con progresión | exámenes | M | Suma | Obesidad que aumentó frente al examen anterior |
+| 2.6.1 | Trabajadores sobreexpuestos a metales pesados | personas | M | Suma | Resultado de laboratorio del mes sobre el límite |
+| 2.7.1 | Otros hallazgos anormales nuevos significativos | casos | M | Suma | Solo en exámenes periódicos. **Pide detalle** |
+
+### 3. Enfermedad profesional
+*De dónde sale: registro de enfermedades ocupacionales de la empresa.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 3.1 | Trabajadores con enfermedad profesional | personas | T | Último | Todos los casos vigentes al cierre del mes, antiguos y nuevos |
+| 3.2 | Casos nuevos de neumoconiosis | casos | T | Suma | Diagnosticados en el mes |
+| 3.3 | Casos nuevos de hipoacusia inducida por ruido | casos | T | Suma | Diagnosticados en el mes. Es distinto de 2.1.4, que cuenta audiometrías |
+| 3.4 | Enfermedades relacionadas al trabajo [?] | casos | T | Suma | Casos nuevos del mes |
+
+### 4. Enfermedades crónicas no transmisibles
+*De dónde sale: programa de vigilancia. Se cuentan trabajadores con la condición al cierre del mes, no atenciones.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 4.1 | Sobrepeso | personas | T | Último | Con sobrepeso, sin incluir a los de 4.2 |
+| 4.2 | Obesidad | personas | T | Último | Con obesidad |
+| 4.3 | Dislipidemia | personas | T | Último | Con diagnóstico vigente |
+| 4.4 | Diabetes | personas | T | Último | Con diagnóstico vigente |
+| 4.5 | Hipertensión | personas | T | Último | Con diagnóstico vigente |
+| 4.6 | RC elevado [?] | personas | T | Último | Se entiende riesgo cardiovascular elevado |
+
+### 5. Capacitaciones [?]
+*De dónde sale: listas de asistencia. Si dos médicos dictan juntos una sesión, la registra uno solo.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 5.1 | Conservación auditiva | sesiones | M | Suma | Sesiones dictadas en el mes |
+| 5.2 | Protección respiratoria | sesiones | M | Suma | Igual |
+| 5.3 | Prevención de enfermedades musculoesqueléticas | sesiones | M | Suma | Igual |
+| 5.4 | Vida saludable | sesiones | M | Suma | Igual |
+| 5.5 | Salud mental y riesgos psicosociales | sesiones | M | Suma | Igual |
+| 5.6 | Protección contra radiación solar | sesiones | M | Suma | Igual |
+| 5.7 | Fatiga y somnolencia | sesiones | M | Suma | Igual |
+| 5.8 | Uso adecuado de EPP | sesiones | M | Suma | Igual |
+| 5.9 | Primeros auxilios | sesiones | M | Suma | Igual |
+| 5.10 | Otras capacitaciones | sesiones | M | Suma | **Pide detalle:** tema de cada una |
+
+### 6. Descanso médico
+*De dónde sale: certificados de descanso que recibe la empresa.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 6.1 | Días por accidente común | días | T | Suma | Solo los días que caen dentro del mes |
+| 6.2 | Días por enfermedad común | días | T | Suma | Igual |
+| 6.3 | Días por accidente de trabajo | días | T | Suma | Igual |
+| 6.4 | Días por sospecha de enfermedad ocupacional | días | T | Suma | Igual |
+| 6.5 | Días por enfermedad ocupacional | días | T | Suma | Igual |
+| 6.6 | Número de descansos médicos | descansos | T | Suma | Descansos que **empiezan** en el mes |
+
+### 7. Inmunización [?]
+*De dónde sale: registro de vacunación.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 7.1 | Influenza | dosis | M | Suma | Dosis aplicadas en el mes |
+| 7.2 | Tétanos * | dosis | M | Suma | Dosis aplicadas, no personas |
+| 7.3 | Hepatitis * | dosis | M | Suma | Dosis aplicadas, no personas |
+
+### 8. Accidentes
+*De dónde sale: área de Seguridad y Salud en el Trabajo.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 8.1 | Accidentes de trabajo | accidentes | T | Suma | Ocurridos en el mes |
+| 8.2 | Accidentes extralaborales | accidentes | T | Suma | Ocurridos en el mes, fuera del trabajo |
+
+### 9. Auditorías
+*De dónde sale: informes de auditoría del médico.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 9.1 | Auditorías a expedientes médicos | auditorías | M | Suma | Realizadas en el mes |
+| 9.2 | Observaciones a clínicas acreditadas | observaciones | M | Suma | Detectadas en el mes |
+| 9.3 | Informes de no conformidades | informes | M | Suma | Emitidos en el mes |
+
+### 10. Monitoreo de higiene [?]
+*De dónde sale: informes de monitoreo de higiene ocupacional.*
+
+| Código | Indicador | Unidad | Llena | Año | Qué contar |
+|---|---|---|---|---|---|
+| 10.1 | Ruido (dosimetría) | mediciones | T | Suma | Mediciones realizadas en el mes |
+| 10.2 | Vibración | mediciones | T | Suma | Igual |
+| 10.3 | Iluminación | mediciones | T | Suma | Igual |
+| 10.4 | Polvo inhalable o respirable | mediciones | T | Suma | Igual |
+| 10.5 | Ergonómico | mediciones | T | Suma | Igual |
+| 10.6 | Metales pesados | mediciones | T | Suma | Igual |
+| 10.7 | Material particulado diésel | mediciones | T | Suma | Igual |
+| 10.8 | Otros monitoreos | mediciones | T | Suma | **Pide detalle:** qué se midió |
+
+### Lo que calcula el sistema
+
+Nadie escribe estos datos:
+
+| Cálculo | Fórmula |
+|---|---|
+| Total de exámenes preocupacionales | 1.1.1 + 1.1.2 + 1.1.3 |
+| Total de exámenes anuales | 1.2.1 + 1.2.2 + 1.2.3 |
+| Cumplimiento de exámenes de retiro | 1.3.3 ÷ 1.3.2 |
+| Total de días de descanso | 6.1 + 6.2 + 6.3 + 6.4 + 6.5 |
+| Porcentaje con cada enfermedad crónica | 4.x ÷ 0.2 |
+
+Si el divisor es 0, se muestra «—».
+
+---
+
+## 5. Reglas para llenar bien
+
+**Para el médico** (irán como ayuda en la pantalla)
+
+1. **El mes es el de los hechos.** Un accidente del 30 de marzo va en marzo, aunque el informe llegue en abril.
+2. **Un examen cuenta cuando se emite la aptitud.** Si quedó observado, se espera al mes en que se resuelve.
+3. **Un descanso que cruza dos meses se reparte.** Del 28 de marzo al 3 de abril son 4 días en marzo y 3 en abril. El descanso se cuenta una vez, en marzo.
+4. **0 y vacío son distintos.** 0 es «no hubo»; vacío es «todavía no lo lleno».
+5. **Nunca nombres, DNI ni diagnósticos de una persona,** tampoco en los detalles.
+
+**Lo que el sistema no permite**
+
+- Números negativos, con decimales o letras.
+- Enviar con campos vacíos.
+- Enviar 2.7.1, 5.10 o 10.8 mayores a 0 sin detalle.
+- Crear dos reportes de la misma empresa y mes, o uno de un mes futuro.
+- Cambiar valores ya enviados o cerrados.
+- Guardar un RUC que no tenga 11 dígitos o que ya exista.
+
+**Lo que el sistema avisa, pero deja pasar**
+
+El médico corrige o escribe por qué está bien. El supervisor ve esa explicación.
+
+| # | Aviso si... | Puede ser correcto cuando... |
+|---|---|---|
+| A1 | 1.3.2 programados es mayor que 1.3.1 cesados | Se citó a cesados del mes anterior |
+| A2 | 1.3.3 ejecutados es mayor que 1.3.2 programados | Se atendió a citados del mes anterior |
+| A3 | 2.1.1, 2.2.1, 2.3.1, 2.4.1 o 2.5.1 supera el total de exámenes preocupacionales | La aptitud se emite en otro mes |
+| A4 | 2.1.2, 2.1.3, 2.2.2, 2.2.3, 2.3.2, 2.4.2, 2.4.3 o 2.5.2 supera el total de exámenes anuales | Hubo controles fuera del examen anual |
+| A5 | 3.1, cualquier 4.x, o 4.1 + 4.2 supera 0.2 | Casi nunca: revisar |
+| A6 | 3.2 + 3.3 es mayor que 3.1 | Casi nunca: revisar |
+| A7 | Hay días de descanso y 6.6 es 0 | El descanso empezó el mes anterior |
+| A8 | 6.3 es mayor que 0 y 8.1 es 0 | El accidente fue en un mes anterior |
+| A9 | 0.2 cambió más de 30 % frente al mes anterior | Hubo ingreso o cese masivo |
+
+Los avisos que usan datos de toda la empresa se revisan sobre el consolidado, no sobre la entrega de un solo médico.
+
+---
+
+## 6. Flujo del mes
+
+```text
+Entrega de cada médico:   Borrador ──> Enviada ──> (Devuelta ──> Enviada)
+Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
+```
+
+1. Al empezar el mes siguiente, el sistema abre el reporte de cada empresa activa y una entrega por médico asignado.
+2. Cada médico llena su entrega. Se guarda sola como borrador.
+3. El médico la envía y ya no puede cambiarla.
+4. Cuando todas están enviadas, el reporte pasa a **En revisión**.
+5. El supervisor mira el consolidado. Puede devolver una entrega con una observación, o cerrar.
+6. Cerrado, el reporte no cambia. Si hay un error, el supervisor lo reabre con un motivo.
+
+**Casos especiales**
+
+- **Médico sin actividad en el mes:** usa «sin actividad» y envía en 0.
+- **Médico ausente:** el supervisor lo retira de ese reporte con un motivo. Si es el titular, primero nombra a otro para ese mes.
+- **Cambio de titular:** vale desde el mes siguiente. Los reportes anteriores conservan el suyo.
+
+**Permisos**
+
+| Acción | Médico | Supervisor | Administrador |
+|---|---|---|---|
+| Llenar y enviar su entrega | Solo en sus empresas | No | No |
+| Ver el consolidado | Solo de sus empresas | Todas | Todas |
+| Devolver, cerrar y reabrir | No | Sí | No |
+| Exportar a Excel | Solo de sus empresas | Todas | Todas |
+| Empresas, órdenes, usuarios y catálogo | No | No | Sí |
+
+---
+
+## 7. Datos que se guardan
+
+```text
+Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médico titular)
+         ├─ Asignación ── Usuario (médico)
+         └─ Reporte mensual (uno por mes)
+                └─ Entrega (una por médico)
+                       └─ Valor (uno por indicador) ── Indicador ── Subgrupo ── Sección
+```
+
+| Entidad | Datos | Regla |
+|---|---|---|
+| **Empresa** | Razón social, nombre comercial, RUC, logo, dirección, correo, teléfono, persona de contacto, activa | RUC único. No se borra, se desactiva |
+| **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | Una sola vigente por empresa |
+| **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único |
+| **Asignación** | Médico, empresa, desde, hasta | El titular debe estar asignado |
+| **Sección, subgrupo, indicador** | Código, nombre, unidad, quién llena, acumulado anual, pide detalle, ayuda, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
+| **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
+| **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
+| **Valor** | Entrega, indicador, cantidad (puede estar vacía), detalle | Único por entrega e indicador |
+| **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita |
+
+El consolidado **se calcula** a partir de las entregas y no se guarda aparte. Así nunca queda distinto de lo que pusieron los médicos.
+
+---
+
+## 8. Pantallas
+
+| # | Pantalla | Para quién | Qué resuelve |
+|---|---|---|---|
+| P1 | Ingreso | Todos | Entrar con correo y contraseña |
+| P2 | Mis empresas del mes | Médico | Qué le falta: sin empezar, borrador (45 de 71), enviada o devuelta |
+| P3 | **Llenado mensual** | Médico | La pantalla principal |
+| P4 | Tablero del mes | Supervisor | Qué empresas faltan y quién está atrasado |
+| P5 | Consolidado | Supervisor | Columna por médico, total, avisos, y botones para devolver o cerrar |
+| P6 | Vista anual | Todos | Indicadores por 12 meses, acumulado y exportación |
+| P7 | Empresas | Administrador | Lista y ficha: datos, logo, órdenes y médicos |
+| P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
+
+**Lo que debe lograr P3**
+
+- Índice de secciones con el avance de cada una.
+- Valor del mes anterior junto a cada campo.
+- Botón «sin actividad» por sección, que pone en 0 solo lo que está vacío.
+- Pasar de un campo a otro con Enter o Tab, sin usar el ratón.
+- Guardado automático, con la hora del último guardado.
+- La ayuda «qué contar» de la sección 4 junto a cada indicador.
+- Antes de enviar, un resumen con vacíos y avisos que lleva directo al campo.
+
+---
+
+## 9. Información que hay que reunir
+
+Sin esto el sistema arranca vacío o con datos equivocados.
+
+| # | Qué | Quién lo da | Contenido | Listo cuando... |
+|---|---|---|---|---|
+| I1 | Excel actual | Dueño del proyecto | Un reporte mensual real, sin datos de trabajadores | Cada fila del Excel tiene su código del catálogo |
+| I2 | Catálogo validado | Médico ocupacional | Sección 4 revisada | No queda ningún [?] en la sección 4 |
+| I3 | Empresas | Administración | Razón social, RUC, dirección, correo, teléfono, contacto y logo | Todas tienen RUC de 11 dígitos, sin repetir |
+| I4 | Órdenes de servicio | Administración | Empresa, número, fecha de contratación, fecha de fin y titular | Cada empresa activa tiene una vigente |
+| I5 | Usuarios | Administración | Nombre, correo, rol y colegiatura | Cada médico tiene su propia cuenta |
+| I6 | Asignaciones | Supervisor | Qué médico atiende qué empresa | Ninguna empresa sin médico |
+| I7 | Meses anteriores (opcional) | Dueño del proyecto | Excel de meses pasados | Se decidió desde qué mes se cargan |
+
+**Orden:** primero I1 e I2, porque definen todo lo demás. I3 a I6 pueden avanzar a la vez. I7 va al final.
+
+---
+
+## 10. Etapas
+
+Cada etapa termina en algo que se puede usar y probar. En todas: primero la prueba y luego el código, cambios pequeños y registro de avances.
+
+**Etapa 0. Validar.** Reunir I1 e I2 y responder la sección 11.
+*Lista cuando:* el médico aprueba el catálogo.
+
+**Etapa 1. Diseño.** Lienzo editable con P2 a P7 y datos de ejemplo.
+*Lista cuando:* un médico recorre P3 y dice que es más cómodo que su Excel.
+
+**Etapa 2. Base.** Repositorio, API, React, base de datos, ingreso con roles y carga del catálogo.
+*Lista cuando:* los tres roles entran y el catálogo muestra 71 indicadores: 41 M y 30 T.
+
+**Etapa 3. Empresas.** P7, órdenes, asignaciones y usuarios.
+*Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.
+
+**Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
+*Lista cuando:* un médico completa y envía un mes real.
+
+**Etapa 5. Revisión y cierre.** P4 y P5, devolución, reapertura e historial.
+*Lista cuando:* dos médicos envían, el supervisor devuelve una entrega, la recibe corregida y cierra.
+
+**Etapa 6. Año y Excel.** P6 y exportación con el formato de I1.
+*Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.
+
+**Etapa 7. Puesta en marcha.** Publicación, copias de seguridad y **un mes en paralelo** con el Excel actual.
+*Lista cuando:* los dos dan lo mismo y se deja de usar el Excel.
+
+**Herramientas** [S]: ASP.NET Core (.NET 10), EF Core, SQL Server, React con TypeScript, ClosedXML para Excel y xUnit para pruebas.
+
+---
+
+## 11. Preguntas pendientes
+
+Si no hay respuesta, se usa el supuesto.
+
+**Para el dueño del proyecto**
+
+| # | Pregunta | Supuesto | Qué cambia |
+|---|---|---|---|
+| Q1 | ¿Una empresa puede tener dos o más médicos en el mismo mes? | Sí | Si es no, P5 pierde las columnas por médico |
+| Q2 | ¿El reporte es por empresa o también por sede o unidad? | Solo por empresa | **Es la más cara de cambiar después** |
+| Q3 | ¿El supervisor puede reabrir un mes cerrado? | Sí, con motivo | Flujo y permisos |
+| Q4 | ¿Hay fecha límite para enviar? | Día 5 del mes siguiente, solo como aviso | P2 y P4 |
+| Q5 | ¿La empresa cliente entrará al sistema? | No, recibe el Excel | Un rol más |
+| Q6 | ¿«MCP» en el pedido inicial quería decir MVC? | Sí; se mantiene React con API | Herramientas |
+| Q7 | ¿Se cargan meses anteriores? | No | I7 |
+
+**Para el médico ocupacional**
+
+| # | Pregunta | Supuesto |
+|---|---|---|
+| Q8 | ¿Los datos T los llena siempre el titular (descansos, accidentes, crónicas, monitoreos)? | Sí |
+| Q9 | 1.3.2 y 1.3.3: ¿EMOR y EMR son el mismo examen de retiro? | Sí |
+| Q10 | 2.1.3: ¿entra un STS de exactamente 10 dB? La norma de OSHA dice «10 dB o más»; la lista dice «mayor a 10» | Se respeta la lista |
+| Q11 | 2.3.2: ¿falta separar «periódicas anormales» de «con progresión», como en espirometría? | Un solo indicador, como en la lista |
+| Q12 | 2.5.1 y 2.5.2: ¿entra un IMC de exactamente 30? La OMS define obesidad desde 30 | Se respeta la lista |
+| Q13 | 3.4: ¿son casos nuevos o acumulados? ¿Incluye los de 2.4.4? | Nuevos, incluidos los de 2.4.4 |
+| Q14 | 4.6: ¿RC es riesgo cardiovascular? ¿Con qué escala se mide? | Sí, escala por definir |
+| Q15 | Sección 5: ¿sesiones dictadas o personas capacitadas? | Sesiones |
+| Q16 | Sección 7: ¿dosis o personas? ¿Qué indica el asterisco? | Dosis. El asterisco marcaría vacunas de varias dosis |
+| Q17 | Sección 10: ¿mediciones, puntos o informes? | Mediciones |
+| Q18 | 2.7.1: la lista pide detallar por correo. ¿Basta con escribirlo en el sistema? | Sí |
+
+---
+
+## 12. Cómo se sabrá que está bien
+
+1. Dos médicos registran 10 y 15 en 1.1.1 y el consolidado muestra 25.
+2. Una empresa de 200 trabajadores con dos médicos muestra 200 en 0.2, no 400.
+3. Con 0.2 en 200, 210 y 205 de enero a marzo, el acumulado muestra 205. Con 1.1.1 en 25, 30 y 20, muestra 75.
+4. Con un campo vacío no se puede enviar; con 0, sí.
+5. 5.10 en 2 sin detalle no se puede enviar.
+6. Un médico no puede abrir una empresa que no tiene asignada, ni escribiendo la dirección a mano.
+7. Un médico no titular no ve ni puede enviar indicadores T.
+8. Nadie puede cambiar un valor de un reporte cerrado.
+9. Al reabrir, el historial muestra quién, cuándo, por qué y qué valores cambiaron.
+10. Si cambia la orden o el titular, los reportes anteriores conservan los suyos.
+11. Dos personas que crean el mismo mes a la vez no generan dos reportes.
+
+---
+
+## 13. Riesgos
+
+| Riesgo | Qué se hace |
+|---|---|
+| Los médicos interpretan distinto un indicador | Validar la sección 4 y mostrar «qué contar» en la pantalla |
+| Dos médicos cuentan el mismo hecho | Indicadores T y columnas por médico en P5 |
+| El llenado resulta pesado y vuelven al Excel | Probar P3 con un médico en la etapa 1, antes de programar |
+| Se escriben datos de un trabajador en un detalle | Aviso junto al campo y revisión del supervisor. Los datos de salud son sensibles según la Ley 29733 |
+| Un número muy bajo permite reconocer a alguien (una empresa pequeña con 1 caso) | Acceso solo por empresa asignada |
+| Aparece tarde la necesidad de sedes | Responder Q2 antes de la etapa 2 |
+
+---
+
+## 14. Fuentes
+
+- Categorías de aptitud: [procedimiento de gestión de exámenes médicos ocupacionales, gob.pe](https://cdn.www.gob.pe/uploads/document/file/8114591/6800584-4-s05-07-06-procedimiento-gestion-emo-s_vfinal.pdf)
+- STS en audiometría: [OSHA 29 CFR 1910.95](https://www.ecfr.gov/current/title-29/subtitle-B/chapter-XVII/part-1910/subpart-G/section-1910.95). Es norma de Estados Unidos; aquí sirve solo como referencia.
+- Hepatitis B en adultos, tres dosis: [Esquema Nacional de Inmunizaciones, gob.pe](https://www.gob.pe/22037-esquema-regular-de-vacunacion-por-etapas-de-vida-en-el-peru)
+- Datos personales: [reglamento de la Ley 29733, DS 016-2024-JUS](https://www.gob.pe/institucion/anpd/normas-legales/6554453-16-2024-jus)
+
+**Falta verificar:** cuántos años exige la ley conservar estos reportes. Hay que confirmarlo antes de la etapa 7.
