@@ -2,6 +2,31 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Etapa 1, pantallas, y servidor Windows
+
+| Qué | Por qué |
+|---|---|
+| [Lienzo](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw) con seis pantallas: ingreso, mis empresas, llenado, tablero, revisión y ficha de empresa | Cambiar un dibujo cuesta menos que cambiar el programa. React empieza cuando se apruebe |
+| Amarillo solo para lo que no cuadra o fue devuelto | Si todo tiene color, nada llama la atención |
+| El Excel y la vista anual quedan en pausa | Lo pidió el dueño del proyecto |
+| La guía de instalación es para Windows con IIS y sin Docker | Así será el servidor. Docker queda solo como ayuda opcional para probar |
+| Las claves del servidor van en `appsettings.Production.json` | Lo leen igual el sitio y el comando `preparar-bd`. Git lo ignora |
+
+**Errores encontrados y corregidos**
+
+- La fecha de Perú se calculaba buscando «America/Lima» en el servidor. Donde esa base de zonas no existe, la API fallaba. Ahora usa UTC-5, porque Perú no tiene horario de verano.
+
+**Cómo se comprobó**
+
+- 205 pruebas, con y sin base de zonas horarias. Sin ella, la prueba de la fecha fallaba antes del cambio.
+- La publicación para Windows genera `InfMen.Api.exe` y `web.config`. El mismo código, en modo producción y en una Mac, lee la configuración, pide sesión en todas las rutas y no muestra Scalar.
+- Las pantallas se revisaron leyendo su código y ejecutando su lógica, no mirándolas en un navegador.
+
+**Pendiente**
+
+- Seguir la guía en el servidor Windows real.
+- Dibujar usuarios e indicadores (P8).
+
 ## 2026-12-18 · Etapas 4 y 5, backend del reporte mensual
 
 | Qué | Por qué |

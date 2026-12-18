@@ -1,6 +1,6 @@
 # InfMen: reporte mensual de salud ocupacional
 
-**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** backend de las etapas 2 a 5 listo
+**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** backend de las etapas 2 a 5 listo, pantallas por aprobar, Excel en pausa
 
 Cada punto lleva una de estas marcas:
 
@@ -12,14 +12,18 @@ Cada punto lleva una de estas marcas:
 
 ## 1. Qué se construye
 
-Un sistema donde los médicos ocupacionales registran, una vez al mes y por empresa, las cantidades de 71 indicadores. El sistema las junta en un reporte por empresa, el supervisor lo revisa y lo cierra, y queda disponible por mes, por año y en Excel.
+Un sistema donde los médicos ocupacionales registran, una vez al mes y por empresa, las cantidades de 71 indicadores. El sistema las junta en un reporte por empresa, el supervisor lo revisa y lo cierra, y queda disponible por mes. La vista por año y el Excel vienen después.
 
 **Entra en la primera versión**
 
 - Varias empresas, con sus órdenes de servicio y médicos asignados.
 - Llenado mensual por médico y consolidado por empresa.
 - Revisión, devolución, cierre y reapertura.
-- Vista anual y exportación a Excel.
+
+**En pausa**
+
+- Exportación a Excel. [C]
+- Vista anual, que iba junto con el Excel. [S]
 
 **No entra**
 
@@ -42,6 +46,8 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por empr
 | D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. | [S] |
 | D8 | Tecnología | React y API REST. | [C] |
 | D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
+| D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
+| D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
 
 ---
 
@@ -340,7 +346,7 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 | P3 | **Llenado mensual** | Médico | La pantalla principal |
 | P4 | Tablero del mes | Supervisor | Qué empresas faltan y quién está atrasado |
 | P5 | Consolidado | Supervisor | Columna por médico, total, avisos, y botones para devolver o cerrar |
-| P6 | Vista anual | Todos | Indicadores por 12 meses, acumulado y exportación |
+| P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
 | P7 | Empresas | Administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
 
@@ -370,7 +376,7 @@ Sin esto el sistema arranca vacío o con datos equivocados.
 | I6 | Asignaciones | Supervisor | Qué médico atiende qué empresa | Ninguna empresa sin médico |
 | I7 | Meses anteriores (opcional) | Dueño del proyecto | Excel de meses pasados | Se decidió desde qué mes se cargan |
 
-**Orden:** primero I1 e I2, porque definen todo lo demás. I3 a I6 pueden avanzar a la vez. I7 va al final.
+**Orden:** primero I2, porque define todo lo demás. I3 a I6 pueden avanzar a la vez. I1 e I7 esperan a que se retome el Excel.
 
 ---
 
@@ -378,11 +384,12 @@ Sin esto el sistema arranca vacío o con datos equivocados.
 
 Cada etapa termina en algo que se puede usar y probar. En todas: primero la prueba y luego el código, cambios pequeños y registro de avances.
 
-**Etapa 0. Validar.** Reunir I1 e I2 y responder la sección 11.
+**Etapa 0. Validar.** Reunir I2 y responder la sección 11.
 *Lista cuando:* el médico aprueba el catálogo.
 
-**Etapa 1. Diseño.** Lienzo editable con P2 a P7 y datos de ejemplo.
+**Etapa 1. Diseño.** Lienzo editable con P1 a P5, P7 y datos de ejemplo.
 *Lista cuando:* un médico recorre P3 y dice que es más cómodo que su Excel.
+*Avance (2026-12-18):* [lienzo listo](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw), por aprobar. Es privado de la cuenta del dueño del proyecto.
 
 **Etapa 2. Base.** Repositorio, API, React, base de datos, ingreso con roles y carga del catálogo.
 *Lista cuando:* los tres roles entran y el catálogo muestra 71 indicadores: 41 M y 30 T.
@@ -400,10 +407,10 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 *Lista cuando:* dos médicos envían, el supervisor devuelve una entrega, la recibe corregida y cierra.
 *Avance (2026-12-18):* backend listo y ese recorrido probado. Falta la parte de React.
 
-**Etapa 6. Año y Excel.** P6 y exportación con el formato de I1.
+**Etapa 6. Año y Excel (en pausa).** P6 y exportación con el formato de I1.
 *Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.
 
-**Etapa 7. Puesta en marcha.** Publicación con HTTPS, límite de intentos al entrar, copias de seguridad y **un mes en paralelo** con el Excel actual.
+**Etapa 7. Puesta en marcha.** Instalación en el servidor Windows con HTTPS, límite de intentos al entrar, copias de seguridad y **un mes en paralelo** con el Excel actual.
 *Lista cuando:* los dos dan lo mismo y se deja de usar el Excel.
 
 **Herramientas** [S]: ASP.NET Core (.NET 10), EF Core, SQL Server, React con TypeScript, ClosedXML para Excel y xUnit para pruebas.
