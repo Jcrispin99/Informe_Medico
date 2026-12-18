@@ -2,6 +2,25 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Etapa 1, cuatro estilos nuevos
+
+Las propuestas A, B y C no gustaron: eran texto sobre bloques planos. Se rehicieron partiendo de una imagen fuerte por estilo.
+
+| Qué se hizo | Por qué |
+|---|---|
+| Estilos D Paisaje, E Lámpara, F Mosaico y G Ejecutivo, en la página «Estilos nuevos» del lienzo | Elegir por aspecto antes de programar |
+| Dos pantallas por estilo: inicio del supervisor y llenado del médico | Son las que más se usan y bastan para comparar |
+| Las propuestas anteriores siguen en el lienzo | Se pueden comparar o mezclar |
+
+**Cómo se comprobó:** 112 estados de las ocho pantallas, medidos en un navegador local a 1000, 1440 y 1920 px, sin textos cortados, encimados ni de bajo contraste. A 390 px funcionan, con un campo de detalle que corta el texto largo en tres estilos. No se hicieron capturas, así que nadie ha juzgado el aspecto todavía.
+
+**Errores encontrados y corregidos**
+
+- Las barras de exámenes salían casi todas del mismo alto porque la etiqueta del mes las aplastaba. Ahora el alto es proporcional al valor.
+- El paisaje crecía en pantallas anchas y tapaba textos; ahora conserva su altura.
+
+**Pendiente:** elegir estilo y, con él, empezar React.
+
 ## 2026-12-18 · Etapa 1, tres propuestas de diseño
 
 | Qué | Por qué |
