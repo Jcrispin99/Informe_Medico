@@ -1,0 +1,10 @@
+{
+  "stryker-config": {
+    "solution": "InfMen.sln",
+    "mutate": ["!**/Migraciones/**", "!**/CatalogoInicial.cs"],
+    "ignore-methods": ["*WithTags", "*WithSummary"],
+    "coverage-analysis": "off",
+    "reporters": ["json"],
+    "concurrency": 4
+  }
+}

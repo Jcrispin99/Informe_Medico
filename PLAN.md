@@ -1,6 +1,6 @@
 # InfMen: reporte mensual de salud ocupacional
 
-**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** plan, todavía sin código
+**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** etapa 2 en curso (backend base listo)
 
 Cada punto lleva una de estas marcas:
 
@@ -308,7 +308,7 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
          ├─ Asignación ── Usuario (médico)
          └─ Reporte mensual (uno por mes)
                 └─ Entrega (una por médico)
-                       └─ Valor (uno por indicador) ── Indicador ── Subgrupo ── Sección
+                       └─ Valor (uno por indicador) ── Indicador (con su subgrupo) ── Sección
 ```
 
 | Entidad | Datos | Regla |
@@ -317,7 +317,7 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
 | **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | Una sola vigente por empresa |
 | **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único |
 | **Asignación** | Médico, empresa, desde, hasta | El titular debe estar asignado |
-| **Sección, subgrupo, indicador** | Código, nombre, unidad, quién llena, acumulado anual, pide detalle, ayuda, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
+| **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
 | **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
 | **Valor** | Entrega, indicador, cantidad (puede estar vacía), detalle | Único por entrega e indicador |
@@ -382,6 +382,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 2. Base.** Repositorio, API, React, base de datos, ingreso con roles y carga del catálogo.
 *Lista cuando:* los tres roles entran y el catálogo muestra 71 indicadores: 41 M y 30 T.
+*Avance (2026-12-18):* backend listo. Falta la parte de React.
 
 **Etapa 3. Empresas.** P7, órdenes, asignaciones y usuarios.
 *Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.

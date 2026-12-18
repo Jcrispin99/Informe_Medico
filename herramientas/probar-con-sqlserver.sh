@@ -1,0 +1,69 @@
+#!/bin/bash
+# Prueba la API publicada contra un SQL Server real y temporal.
+# Crea su propio contenedor en un puerto libre y lo borra al terminar: no toca otros servidores ni bases.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+carpeta=$(mktemp -d)
+contenedor="infmen-prueba-$$"
+api_pid=""
+limpiar() {
+  [ -z "$api_pid" ] || kill "$api_pid" 2>/dev/null || true
+  docker rm -f "$contenedor" >/dev/null 2>&1 || true
+  rm -rf "$carpeta"
+}
+trap limpiar EXIT
+
+fallos=0
+verificar() { # descripción, esperado, obtenido
+  if [ "$2" = "$3" ]; then echo "  bien   $1"; else echo "  FALLA  $1: se esperaba «$2» y salió «$3»"; fallos=$((fallos + 1)); fi
+}
+esperar() { # segundos, descripción, comando...
+  local limite=$((SECONDS + $1)) que=$2; shift 2
+  until "$@" >/dev/null 2>&1; do
+    [ $SECONDS -lt $limite ] || { echo "No respondió a tiempo: $que"; exit 1; }
+    sleep 1
+  done
+}
+
+MSSQL_SA_PASSWORD="Aa1$(openssl rand -hex 16)"; export MSSQL_SA_PASSWORD
+docker run -d --name "$contenedor" --platform linux/amd64 --memory 2500m --oom-score-adj 1000 \
+  -e ACCEPT_EULA=Y -e MSSQL_MEMORY_LIMIT_MB=1536 -e MSSQL_SA_PASSWORD \
+  -p 127.0.0.1::1433 mcr.microsoft.com/mssql/server:2022-latest >/dev/null
+puerto_sql=$(docker port "$contenedor" 1433/tcp | head -1 | sed 's/.*://')
+
+dotnet publish src/InfMen.Api -c Release -o "$carpeta/api" -v quiet --nologo
+cd "$carpeta/api"
+sql() { docker exec "$contenedor" bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "select 1"'; }
+esperar 150 "SQL Server" sql
+
+puerto=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+url="http://127.0.0.1:$puerto"
+export ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="$url"
+
+salida=$(dotnet InfMen.Api.dll 2>&1 || true)
+verificar "sin configurar, dice qué falta" "si" "$(grep -q 'Falta Sesion:Clave' <<<"$salida" && echo si || echo no)"
+
+Sesion__Clave=$(openssl rand -hex 32); export Sesion__Clave
+export ConnectionStrings__InfMen="Server=127.0.0.1,$puerto_sql;Database=InfMen;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+clave=$(openssl rand -hex 12)
+export AdminInicial__Nombre="Administración" AdminInicial__Correo="admin@infmen.test" AdminInicial__Clave="$clave"
+verificar "prepara la base" "Base de datos lista." "$(dotnet InfMen.Api.dll preparar-bd | tail -1)"
+verificar "prepararla otra vez no falla" "Base de datos lista." "$(dotnet InfMen.Api.dll preparar-bd | tail -1)"
+
+dotnet InfMen.Api.dll >"$carpeta/api.log" 2>&1 & api_pid=$!
+esperar 40 "la API" curl -s "$url/api/sesion"
+
+codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+campo() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
+entrar() { curl -s -H 'content-type: application/json' -d "{\"correo\":\"ADMIN@infmen.test\",\"clave\":\"$1\"}" "$url/api/sesion"; }
+
+verificar "sin sesión no se ve el catálogo" 401 "$(codigo "$url/api/catalogo")"
+verificar "clave incorrecta" "Correo o clave incorrectos." "$(entrar incorrecta | campo 'd["title"]')"
+token=$(entrar "$clave" | campo 'd["token"]')
+verificar "reconoce quién entró, con tildes" "Administración Administrador" \
+  "$(curl -s -H "Authorization: Bearer $token" "$url/api/sesion" | campo 'd["nombre"]+" "+d["rol"]')"
+verificar "catálogo: secciones, indicadores, por médico, del titular" "11 71 41 30" \
+  "$(curl -s -H "Authorization: Bearer $token" "$url/api/catalogo" | campo '(lambda i: f"{len(d)} {len(i)} {sum(x["llena"]=="CadaMedico" for x in i)} {sum(x["llena"]=="Titular" for x in i)}")([x for s in d for x in s["indicadores"]])')"
+
+[ $fallos -eq 0 ] && echo "Todo bien con SQL Server." || { echo "$fallos fallos."; exit 1; }
