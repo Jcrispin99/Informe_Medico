@@ -17,9 +17,16 @@ Qué se hizo y por qué. Lo más nuevo, arriba.
 | Al cambiar de titular, los datos de la empresa pasan al nuevo y debe revisarlos | Nadie responde por números que no miró, y no se vuelven a escribir |
 | `GET /api/entregas` sin mes muestra todo lo que falta enviar | Si devuelven una entrega de hace dos meses, el médico se entera |
 
-**Error encontrado y corregido**
+**Errores encontrados y corregidos**
 
 - Un guardado con el mismo indicador dos veces se aceptaba y valía uno de los dos. Ahora se rechaza.
+- La `Version` se subía a mano en diez sitios y ninguna prueba avisaba si faltaba uno. Ahora la sube el mismo método que anota la acción, y hay pruebas de choque para cada caso.
+
+**Cómo se comprobó**
+
+- 205 pruebas. Incluyen los criterios 1, 2, 4, 5, 7, 8, 9, 10 y 11 de la sección 12 del plan.
+- 25 comprobaciones contra un SQL Server real, con seis personas abriendo, guardando y cerrando a la vez.
+- Mutaciones del código de reportes: 543 en la primera medida, 93 sin detectar. Tras agregar pruebas se repitieron esas líneas y quedan 18, que no cambian el resultado.
 
 **Pendiente**
 

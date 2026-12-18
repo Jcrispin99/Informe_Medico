@@ -64,7 +64,8 @@ dotnet run --project src/InfMen.Api -- preparar-bd
 dotnet run --project src/InfMen.Api      # API y documentación en http://localhost:5080/scalar
 dotnet test                              # pruebas
 herramientas/probar-con-sqlserver.sh     # prueba completa con SQL Server
-dotnet tool restore && dotnet stryker    # pruebas de mutación, un par de minutos
+dotnet tool restore                      # una vez, para las pruebas de mutación
+dotnet stryker -m '**/Usuarios/*.cs'     # mutación de una parte; los reportes tardan unos 15 minutos
 ```
 
 Si cambias las entidades, genera la migración:
