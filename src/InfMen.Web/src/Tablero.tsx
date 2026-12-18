@@ -27,7 +27,8 @@ const renglones = ({ reportes, sinReporte }: DatosDelMes): Renglon[] => [
   ...sinReporte.map((s): Renglon => ({ empresa: s, tono: 'apagado', texto: s.tieneOrden ? 'Falta abrir' : 'Sin orden', motivo: s.motivo })),
 ];
 
-function titular(porRevisar: number, decide: boolean) {
+function titular(empresas: number, porRevisar: number, decide: boolean) {
+  if (!empresas) return 'Todavía no hay empresas';
   if (!porRevisar) return 'No queda nada por revisar';
   if (!decide) return porRevisar === 1 ? '1 empresa por revisar' : `${porRevisar} empresas por revisar`;
   return porRevisar === 1 ? '1 empresa espera tu revisión' : `${porRevisar} empresas esperan tu revisión`;
@@ -59,7 +60,8 @@ export function Tablero({ mes }: { mes: string }) {
       </>
     )}
     >
-      <h1>{titular(datos.reportes.filter((r) => r.estado === 'EnRevision').length, decide)}</h1>
+      <h1>{titular(lista.length, datos.reportes.filter((r) => r.estado === 'EnRevision').length, decide)}</h1>
+      {lista.length === 0 && <p>Cada empresa con su orden de servicio aparecerá aquí en cuanto se cargue.</p>}
       {decide && porAbrir > 0 && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
       {falloAlAbrir && <p role="alert" className="error">{falloAlAbrir}</p>}
       <ul className="lista">

@@ -38,6 +38,14 @@ describe('el inicio del supervisor', () => {
     expect(pedidos).toEqual([['POST reportes/abrir', { mes: '2026-11' }]]);
   });
 
+  test('recién instalado, sin empresas, dice qué falta', async () => {
+    entrarComo('Administrador');
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [] }) });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay empresas' })).toBeVisible();
+    expect(screen.getByText(/aparecerá aquí/)).toBeVisible();
+  });
+
   test('al elegir una empresa muestra a sus médicos, los avisos y qué explicaron', async () => {
     entrarComo('Supervisor');
     servidor({ ...API, 'GET reportes/3': reporte({ avisos: [{ regla: 'A1', mensaje: 'Hay más programados que cesados.', codigos: ['1.3.2'], explicaciones: [{ medico: 'Ana Ruiz', texto: 'Se citó a cesados de octubre' }] }] }) });
