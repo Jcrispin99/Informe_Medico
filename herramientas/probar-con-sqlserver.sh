@@ -1,6 +1,8 @@
 #!/bin/bash
 # Prueba la API publicada contra un SQL Server real y temporal.
 # Crea su propio contenedor en un puerto libre y lo borra al terminar: no toca otros servidores ni bases.
+#
+# Con --abierta, al final deja la API encendida en http://localhost:5080/scalar para probarla a mano.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +15,7 @@ limpiar() {
   rm -rf "$carpeta"
 }
 trap limpiar EXIT
+trap "exit 130" INT TERM
 
 fallos=0
 verificar() { # descripción, esperado, obtenido
@@ -67,5 +70,37 @@ verificar "reconoce quién entró, con tildes" "Administración Administrador" \
   "$(curl -s -H "Authorization: Bearer $token" "$url/api/sesion" | campo 'd["nombre"]+" "+d["rol"]')"
 verificar "catálogo: secciones, indicadores, por médico, del titular" "11 71 41 30" \
   "$(curl -s -H "Authorization: Bearer $token" "$url/api/catalogo" | campo '(lambda i: f"{len(d)} {len(i)} {sum(x["llena"]=="CadaMedico" for x in i)} {sum(x["llena"]=="Titular" for x in i)}")([x for s in d for x in s["indicadores"]])')"
+
+con_token=(-s -H "Authorization: Bearer $token" -H 'content-type: application/json')
+crear() { curl "${con_token[@]}" -d "$2" "$url/api/$1"; }
+# Seis pedidos a la vez; {} cambia en cada uno. Resume los códigos: «1x201 5x409».
+a_la_vez() { seq 1 6 | xargs -P 6 -I{} curl "${con_token[@]}" -o /dev/null -w '%{http_code}\n' -d "$2" "$url/api/$1" | sort | uniq -c | awk '{printf "%s%sx%s", s, $1, $2; s=" "}'; }
+
+medico=$(crear usuarios '{"nombre":"Ana Ruiz","correo":"ana@infmen.test","rol":"Medico","clave":"clave-inicial-larga"}' | campo 'd["id"]')
+verificar "seis empresas a la vez con el mismo RUC: entra una" "1x201 5x409" \
+  "$(a_la_vez empresas '{"ruc":"20600000013","razonSocial":"Compañía Ñandú {}"}')"
+empresa=$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["id"]')
+verificar "seis usuarios a la vez con el mismo correo: entra uno" "1x201 5x409" \
+  "$(a_la_vez usuarios '{"nombre":"Luis {}","correo":"luis@infmen.test","rol":"Supervisor","clave":"clave-inicial-larga"}')"
+crear "empresas/$empresa/medicos" "{\"medicoId\":$medico,\"desde\":\"2026-01-01\"}" >/dev/null
+resultado=$(a_la_vez "empresas/$empresa/ordenes" "{\"numero\":\"OS-{}\",\"fechaContratacion\":\"2026-01-01\",\"titularId\":$medico}")
+verificar "seis órdenes a la vez en las mismas fechas: entra una y ninguna da error interno" "si" \
+  "$([[ "$resultado" == 1x200* && "$resultado" != *x5* ]] && echo si || echo "$resultado")"
+verificar "queda una orden, con su titular y con tildes" "1 Ana Ruiz Compañía Ñandú" \
+  "$(curl "${con_token[@]}" "$url/api/empresas/$empresa" | campo '" ".join([str(len(d["ordenes"])), d["ordenes"][0]["titular"]["nombre"], d["razonSocial"][:-2]])')"
+printf '\x89PNG\r\n\x1a\nprueba' >"$carpeta/logo.png"
+verificar "sube el logo" 204 "$(codigo -X PUT -H "Authorization: Bearer $token" -F "archivo=@$carpeta/logo.png" "$url/api/empresas/$empresa/logo")"
+verificar "devuelve el mismo logo" "si" "$(curl "${con_token[@]}" "$url/api/empresas/$empresa/logo" | cmp -s - "$carpeta/logo.png" && echo si || echo no)"
+verificar "la lista trae la orden vigente y el logo" "Ana Ruiz True" \
+  "$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["ordenVigente"]["titular"]+" "+str(d[0]["tieneLogo"])')"
+
+if [ "${1:-}" = "--abierta" ]; then
+  kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
+  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 dotnet InfMen.Api.dll >"$carpeta/api.log" 2>&1 & api_pid=$!
+  esperar 40 "la API en el puerto 5080" curl -sf http://localhost:5080/openapi/v1.json
+  kill -0 "$api_pid" || { echo "El puerto 5080 ya está ocupado."; exit 1; }
+  printf '\nAbierta en http://localhost:5080/scalar\n  correo: admin@infmen.test\n  clave:  %s\nCtrl+C para cerrar y borrar todo.\n' "$clave"
+  wait "$api_pid"
+fi
 
 [ $fallos -eq 0 ] && echo "Todo bien con SQL Server." || { echo "$fallos fallos."; exit 1; }
