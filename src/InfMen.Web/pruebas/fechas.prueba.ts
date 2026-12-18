@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { dia, mesLargo, mesPorReportar, momento, moverMes, nombreDeMes, vencio } from '../src/fechas';
 
 test('escribe los meses como se dicen en Perú', () => {
-  expect(nombreDeMes('2026-09')).toBe('setiembre');
+  const anio = Array.from({ length: 12 }, (_, i) => nombreDeMes(`2026-${String(i + 1).padStart(2, '0')}`));
+  expect(anio.join(' ')).toBe('enero febrero marzo abril mayo junio julio agosto setiembre octubre noviembre diciembre');
   expect(mesLargo('2026-11')).toBe('noviembre de 2026');
   expect(dia('2026-12-05')).toBe('5 de diciembre');
 });

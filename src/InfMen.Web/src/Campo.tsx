@@ -1,4 +1,4 @@
-import { type Escrito, explicacionDe, type Explicaciones, type Fila } from './hoja';
+import { enFrase, type Escrito, explicacionDe, type Explicaciones, type Fila } from './hoja';
 
 const LARGO_TEXTO = 500;
 
@@ -32,7 +32,7 @@ export function Campo({ fila, mes, bloqueado, explicaciones, alEscribir, alExpli
       )}
       {aviso && (
         <div className="explicar">
-          <label htmlFor={`${id}-porque`}><strong>{aviso.mensaje}</strong> Corrígelo o escribe por qué está bien.</label>
+          <label htmlFor={`${id}-porque`}><strong>{aviso.mensaje}</strong> {enFrase('Mira también', aviso.tambien)} Corrígelo o escribe por qué está bien.</label>
           <textarea id={`${id}-porque`} rows={2} maxLength={LARGO_TEXTO} value={explicacion} disabled={bloqueado} onChange={(e) => alExplicar(aviso.regla, e.target.value)} />
         </div>
       )}

@@ -75,8 +75,8 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
 .tramo.apagado { stroke: var(--apagado); }
 .letras { fill: var(--texto); font: 700 20px var(--titulos); text-anchor: middle; dominant-baseline: central; }
 .icono { fill: none; stroke: var(--texto); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.sobre-luz .letras { fill: var(--noche); }
-.sobre-luz .icono { stroke: var(--noche); }
+.letras.oscura { fill: var(--noche); }
+.icono.oscura { stroke: var(--noche); }
 .anillo-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; font-size: 19px; pointer-events: none; }
 .numero { font: 300 clamp(72px, 9.5vw, 136px)/0.9 var(--titulos); letter-spacing: -0.04em; }
 .numero .de { color: #8FC4D0; }
@@ -139,7 +139,8 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
 .boton.claro, .boton.claro:hover:enabled, .abierta .boton.claro:hover:enabled { border-color: var(--texto); background: var(--texto); }
 .boton.principal:hover:enabled, .boton.claro:hover:enabled { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.16); }
 .boton.principal:disabled { border-color: #4A7C8A; background: transparent; color: var(--suave); }
-.enlace { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ambar); font-weight: 600; text-decoration: underline; }
+.suelto { display: inline-flex; align-items: center; min-height: 44px; }
+.enlace { min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ambar); font-weight: 600; text-decoration: underline; }
 .enlace:hover { color: var(--ambar-claro); }
 
 .formulario { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 8px; }

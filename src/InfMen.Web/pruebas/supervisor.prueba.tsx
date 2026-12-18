@@ -44,7 +44,7 @@ describe('el inicio del supervisor', () => {
     render(<App />);
     await userEvent.click(await empresa(/Minera/));
     expect(await empresa(/Minera/)).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByText(/Ana Ruiz explica: «Se citó a cesados de octubre»/)).toBeVisible();
+    expect(await screen.findByText('Hay más programados que cesados. Mira «Programados». Ana Ruiz explica: «Se citó a cesados de octubre»')).toBeVisible();
     expect(screen.getAllByText('Envió el 3 de diciembre, 14:10')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Ver el reporte completo' })).toHaveAttribute('href', '#/reporte/3');
     await userEvent.click(await empresa(/Minera/));

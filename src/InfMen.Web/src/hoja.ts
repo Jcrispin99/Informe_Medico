@@ -8,9 +8,18 @@ export type Explicaciones = Readonly<Record<string, string>>;
 
 export interface Fila extends Escrito {
   codigo: string; nombre: string; queContar: string; llevaDetalle: boolean; mesAnterior: number | null;
-  falta: 'cantidad' | 'formato' | 'detalle' | null; aviso: AvisoDeEntrega | null;
+  falta: 'cantidad' | 'formato' | 'detalle' | null;
+  /** Sale en un solo indicador; «tambien» son los nombres de los otros que hay que mirar. */
+  aviso: (AvisoDeEntrega & { tambien: string[] }) | null;
 }
 export interface SeccionDeHoja { numero: number; nombre: string; filas: Fila[]; faltan: number; conAviso: boolean }
+
+export const nombresDe = (catalogo: Seccion[], codigos: string[]) =>
+  catalogo.flatMap((s) => s.indicadores).filter((i) => codigos.includes(i.codigo)).map((i) => i.nombre);
+
+/** «Mira «Descansos» y «Accidentes».» O nada, si no hay nombres que decir. */
+export const enFrase = (verbo: string, nombres: string[]) =>
+  nombres.length ? `${verbo} ${new Intl.ListFormat('es').format(nombres.map((n) => `«${n}»`))}.` : '';
 
 const CANTIDAD_MAXIMA = 1_000_000;
 
@@ -27,7 +36,10 @@ export const enPantalla = (valor: Valor): Escrito => ({ cantidad: valor.cantidad
 
 export function armarHoja(catalogo: Seccion[], entrega: Pick<Entrega, 'valores' | 'avisos'>, escritos: Escritos): SeccionDeHoja[] {
   const valores = new Map(entrega.valores.map((v) => [v.codigo, v]));
-  const avisos = new Map(entrega.avisos.map((a) => [a.codigos.find((c) => valores.has(c)), a]));
+  const avisos = new Map(entrega.avisos.map((a) => {
+    const [donde, ...otros] = a.codigos.filter((c) => valores.has(c));
+    return [donde, { ...a, tambien: nombresDe(catalogo, otros) }];
+  }));
   const fila = (indicador: Indicador, valor: Valor): Fila => {
     const { codigo, nombre, queContar, pideDetalle } = indicador;
     const escrito = escritos[codigo] ?? enPantalla(valor);

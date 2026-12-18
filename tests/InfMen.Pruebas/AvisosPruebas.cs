@@ -46,7 +46,7 @@ public sealed class AvisosPruebas
     {
         var aviso = Assert.Single(Avisos.Revisar(Valores($"1.1.1=0 1.1.2=0 1.1.3=0 {codigo}=1"), null));
         Assert.Equal("A3", aviso.Regla);
-        Assert.Contains(codigo, aviso.Mensaje);
+        Assert.Equal([codigo], aviso.Codigos);
     }
 
     [Theory]
@@ -81,17 +81,17 @@ public sealed class AvisosPruebas
         Assert.Equal(esperado, Reglas($"0.2={ahora}", anterior));
 
     [Theory]
-    [InlineData("1.3.2=3 1.3.1=2", "Hay más .+ Revisa 1.3.2.")]
-    [InlineData("1.3.3=3 1.3.2=2", "Hay más .+ Revisa 1.3.3.")]
-    [InlineData("1.1.1=0 1.1.2=0 1.1.3=0 2.1.1=1 2.5.1=1", "Hay más .+ Revisa 2.1.1, 2.5.1.")]
-    [InlineData("1.2.1=0 1.2.2=0 1.2.3=0 2.1.2=1", "Hay más .+ Revisa 2.1.2.")]
-    [InlineData("0.2=100 4.1=60 4.2=50", "Hay más .+ Revisa 4.1 \\+ 4.2.")]
-    [InlineData("3.2=1 3.3=2 3.1=2", "Hay más .+ Revisa 3.2 \\+ 3.3.")]
-    [InlineData("6.1=0 6.2=1 6.3=0 6.4=0 6.5=0 6.6=0", "Hay días .+ Revisa 6.6.")]
-    [InlineData("6.3=1 8.1=0", "Hay días .+ Revisa 6.3 y 8.1.")]
-    [InlineData("0.2=200", "pasó de 100 a 200. Revisa 0.2.")]
-    public void Cada_aviso_dice_que_pasa_y_donde_mirar(string valores, string mensaje) =>
-        Assert.Matches($"{mensaje}$", Assert.Single(Avisos.Revisar(Valores(valores), 100)).Mensaje);
+    [InlineData("1.3.2=3 1.3.1=2", "^Hay más [^0-9]+\\.$")]
+    [InlineData("1.3.3=3 1.3.2=2", "^Hay más [^0-9]+\\.$")]
+    [InlineData("1.1.1=0 1.1.2=0 1.1.3=0 2.1.1=1 2.5.1=1", "^Hay más [^0-9]+\\.$")]
+    [InlineData("1.2.1=0 1.2.2=0 1.2.3=0 2.1.2=1", "^Hay más [^0-9]+\\.$")]
+    [InlineData("0.2=100 4.1=60 4.2=50", "^Hay más [^0-9]+\\.$")]
+    [InlineData("3.2=1 3.3=2 3.1=2", "^Hay más [^0-9]+\\.$")]
+    [InlineData("6.1=0 6.2=1 6.3=0 6.4=0 6.5=0 6.6=0", "^Hay días [^0-9]+\\.$")]
+    [InlineData("6.3=1 8.1=0", "^Hay días [^0-9]+\\.$")]
+    [InlineData("0.2=200", "pasó de 100 a 200\\.$")]
+    public void Cada_aviso_dice_que_pasa_sin_hablar_en_codigos(string valores, string mensaje) =>
+        Assert.Matches(mensaje, Assert.Single(Avisos.Revisar(Valores(valores), 100)).Mensaje);
 
     [Theory]
     [InlineData("1.3.2=3 1.3.1=2", "1.3.2")]

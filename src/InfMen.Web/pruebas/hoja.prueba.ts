@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { armarHoja, esEntero, listos, loQueFalta, llenos, paraGuardar, trasGuardar } from '../src/hoja';
+import { armarHoja, enFrase, esEntero, listos, loQueFalta, llenos, paraGuardar, trasGuardar } from '../src/hoja';
 import type { AvisoDeEntrega, Seccion, Valor } from '../src/tipos';
 
 const indicador = (codigo: string, pideDetalle = false) => ({ codigo, nombre: 'Indicador ' + codigo, unidad: 'casos', llena: 'CadaMedico' as const, pideDetalle, queContar: 'Los del mes' });
@@ -10,6 +10,12 @@ const CATALOGO: Seccion[] = [
 ];
 const valor = (codigo: string, cantidad: number | null, detalle: string | null = null): Valor => ({ codigo, cantidad, detalle, mesAnterior: 4 });
 const armar = (valores: Valor[], escritos = {}, avisos: AvisoDeEntrega[] = []) => armarHoja(CATALOGO, { valores, avisos }, escritos);
+
+test('nombra los indicadores en una frase', () => {
+  expect(enFrase('Mira', ['Descansos'])).toBe('Mira «Descansos».');
+  expect(enFrase('Mira', ['Descansos', 'Accidentes'])).toBe('Mira «Descansos» y «Accidentes».');
+  expect(enFrase('Mira', [])).toBe('');
+});
 
 describe('la hoja del médico', () => {
   test('muestra solo las secciones con indicadores que le tocan', () => {
@@ -40,7 +46,7 @@ describe('la hoja del médico', () => {
   test('un aviso sale una sola vez, en su primer indicador que le toca a este médico', () => {
     const aviso = { regla: 'A1', mensaje: 'No cuadra', codigos: ['9.9', '1.3.2', '0.2'], explicacion: null };
     const hoja = armar([valor('0.2', 1), valor('1.3.1', 1), valor('1.3.2', 2)], {}, [aviso]);
-    expect(hoja.flatMap((s) => s.filas).map((f) => f.aviso)).toEqual([null, null, aviso]);
+    expect(hoja.flatMap((s) => s.filas).map((f) => f.aviso)).toEqual([null, null, { ...aviso, tambien: ['Indicador 0.2'] }]);
     expect(hoja.map((s) => s.conAviso)).toEqual([false, true]);
   });
 });

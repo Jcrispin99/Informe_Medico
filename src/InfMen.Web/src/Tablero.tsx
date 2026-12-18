@@ -5,9 +5,10 @@ import { mesLargo, mesPorReportar, moverMes, nombreDeMes } from './fechas';
 import { Fila, iniciales } from './Fila';
 import { Logo } from './Logo';
 import { Esperando, Marco } from './Marco';
+import { abrirReporte } from './ReporteSumado';
 import { Revision } from './Revision';
 import { useSesion } from './sesion';
-import type { EmpresaBreve, ExamenesDelMes, Reporte, ReporteResumen, Tablero as DatosDelMes } from './tipos';
+import type { EmpresaBreve, ExamenesDelMes, ReporteResumen, Tablero as DatosDelMes } from './tipos';
 import { mensajeDe, useDatos } from './useDatos';
 
 /** Una empresa en el tablero, tenga reporte o no. */
@@ -93,7 +94,7 @@ function ExamenesHasta({ mes }: { mes: string }) {
 
 function Detalle({ id, alCambiar }: { id: number; alCambiar: () => void }) {
   const { api } = useSesion();
-  const { datos, error, poner } = useDatos(() => api.leer<Reporte>(`reportes/${id}`), [api, id]);
+  const { datos, error, poner } = useDatos(() => abrirReporte(api, id), [api, id]);
   if (!datos) return <p role="status" className="suave">{error || 'Cargando…'}</p>;
-  return <Revision reporte={datos} alCambiar={(nuevo) => { poner(nuevo); alCambiar(); }} />;
+  return <Revision {...datos} alCambiar={(reporte) => { poner({ ...datos, reporte }); alCambiar(); }} />;
 }

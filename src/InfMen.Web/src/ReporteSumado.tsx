@@ -16,7 +16,7 @@ const ESTADO = { Abierto: 'Faltan entregas', EnRevision: 'Por revisar', Cerrado:
 const VACIO = '—';
 const numero = (valor: number | null | undefined) => valor?.toLocaleString('es-PE') ?? VACIO;
 
-async function abrir(api: Api, id: string) {
+export async function abrirReporte(api: Api, id: string | number) {
   const [catalogo, reporte] = await Promise.all([leerCatalogo(api), api.leer<Reporte>(`reportes/${id}`)]);
   return { catalogo, reporte };
 }
@@ -33,7 +33,7 @@ function porSeccion(catalogo: Seccion[], { indicadores, avisos }: Reporte) {
 
 export function ReporteSumado({ id }: { id: string }) {
   const { api, usuario } = useSesion();
-  const { datos, error, poner, recargar } = useDatos(() => abrir(api, id), [api, id]);
+  const { datos, error, poner, recargar } = useDatos(() => abrirReporte(api, id), [api, id]);
   const [paso, setPaso] = useState(0);
   if (!datos) return <Esperando error={error} recargar={recargar} />;
 
@@ -51,7 +51,7 @@ export function ReporteSumado({ id }: { id: string }) {
     >
       <div className="contexto"><Logo empresa={reporte.empresa} /><span>{reporte.empresa.razonSocial}, {mesLargo(reporte.mes)}</span><span className="suave">{ESTADO[reporte.estado]}, orden {reporte.ordenNumero}</span></div>
       {actual && <><h1>{actual.nombre}</h1><Tabla filas={actual.filas} medicos={reporte.entregas.filter((e) => e.estado !== 'Retirada')} /></>}
-      <Revision completa reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
+      <Revision completa catalogo={catalogo} reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
       <h2>Lo que se calcula con estos datos</h2>
       <dl className="calculados">{reporte.calculados.map((c) => <div key={c.nombre}><dt>{c.nombre}</dt><dd>{numero(c.valor)}{c.valor !== null && ` ${c.unidad}`}</dd></div>)}</dl>
       {usuario.rol !== 'Medico' && <Historial key={JSON.stringify(reporte.entregas) + reporte.estado} reporte={reporte.id} />}

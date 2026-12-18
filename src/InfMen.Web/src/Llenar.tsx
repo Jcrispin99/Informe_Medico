@@ -99,7 +99,7 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
         {!enviada && falta && (
           <p className="suave">{falta.texto} <button type="button" className="enlace" onClick={() => ir(falta.seccion, '[data-falta]')}>Ir al primero</button></p>
         )}
-        <p><a href={`#/reporte/${entrega.reporteId}`}>Ver el reporte sumado de la empresa</a></p>
+        <p><a className="suelto" href={`#/reporte/${entrega.reporteId}`}>Ver el reporte sumado de la empresa</a></p>
       </div>
     </Marco>
   );

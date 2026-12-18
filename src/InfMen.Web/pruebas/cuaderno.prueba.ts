@@ -53,7 +53,7 @@ describe('el guardado automático', () => {
     expect(cuaderno.pendiente).toBe(true);
   });
 
-  test.each([0, 409, 503])('si falla con %i, conserva lo escrito, lo dice y vuelve a probar solo', async (estado) => {
+  test.each([0, 409, 500, 503])('si falla con %i, conserva lo escrito, lo dice y vuelve a probar solo', async (estado) => {
     const { mandar, cuaderno } = abrir();
     mandar.mockRejectedValueOnce(new ErrorApi(estado, 'No se pudo'));
     cuaderno.escribir('a', con('1'));

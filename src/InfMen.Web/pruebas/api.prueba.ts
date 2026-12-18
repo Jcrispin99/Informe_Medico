@@ -51,4 +51,14 @@ describe('los pedidos a la API', () => {
     responder(404);
     expect(await crearApi('t').imagen('empresas/1/logo')).toBeNull();
   });
+
+  test('si el logo no llega por otra razón, no se da por inexistente', async () => {
+    responder(500);
+    expect((await fallo(crearApi('t').imagen('empresas/1/logo'))).estado).toBe(500);
+  });
+
+  test('un error sin cuerpo también se explica', async () => {
+    responder(400);
+    expect((await fallo(crearApi('t').leer('x'))).message).toBe('Algo falló en el sistema. Inténtalo de nuevo.');
+  });
 });
