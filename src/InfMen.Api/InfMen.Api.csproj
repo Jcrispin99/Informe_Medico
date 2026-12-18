@@ -18,4 +18,17 @@
     <ProjectReference Include="..\InfMen.Dominio\InfMen.Dominio.csproj" />
   </ItemGroup>
 
+  <!-- Al publicar, arma las pantallas de React y las deja en wwwroot. Necesita Node. Con -p:SinWeb=true publica solo la API. -->
+  <Target Name="IncluirWeb" AfterTargets="ComputeFilesToPublish" Condition="'$(SinWeb)' != 'true'">
+    <PropertyGroup>
+      <Web>$(MSBuildProjectDirectory)/../InfMen.Web/</Web>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(Web)" Command="npm ci --no-fund --no-audit" />
+    <Exec WorkingDirectory="$(Web)" Command="npm run build" />
+    <ItemGroup>
+      <ArchivoWeb Include="$(Web)dist/**" />
+      <ResolvedFileToPublish Include="@(ArchivoWeb->'%(FullPath)')" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>

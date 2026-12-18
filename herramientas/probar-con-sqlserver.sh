@@ -35,7 +35,7 @@ docker run -d --name "$contenedor" --platform linux/amd64 --memory 2500m --oom-s
   -p 127.0.0.1::1433 mcr.microsoft.com/mssql/server:2022-latest >/dev/null
 puerto_sql=$(docker port "$contenedor" 1433/tcp | head -1 | sed 's/.*://')
 
-dotnet publish src/InfMen.Api -c Release -o "$carpeta/api" -v quiet --nologo
+dotnet publish src/InfMen.Api -c Release -o "$carpeta/api" -v quiet --nologo -p:SinWeb=true
 cd "$carpeta/api"
 sql() { docker exec "$contenedor" bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "select 1"'; }
 esperar 150 "SQL Server" sql
