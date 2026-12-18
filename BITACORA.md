@@ -2,6 +2,30 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Pantallas de administración
+
+Empresas, logo, médicos asignados, órdenes de servicio y usuarios (P7 y la mitad de P8). Con ellas ya no hace falta Scalar para cargar los datos. El proyecto quedó conectado a GitHub.
+
+| Qué | Por qué |
+|---|---|
+| Solo entra el administrador | Es lo que dice el plan y lo que exige la API. Supervisión no ve el menú |
+| La ficha tiene cuatro partes y abre en la primera que falta | Una empresa sin médico o sin orden no recibe su mes: el anillo lo muestra antes de que haga falta |
+| Desactivar, quitar a un médico y quitar el acceso piden confirmar y dicen qué pasa después | Afectan a otras personas |
+| El logo se sube al elegirlo | Un paso menos. Si no sirve, dice por qué |
+| La clave inicial se ve al escribirla | Quien la crea tiene que dársela a otra persona |
+| Las reglas no se repiten en la pantalla | Las decide la API y su mensaje se muestra tal cual. Así no pueden contradecirse |
+
+**Cómo se comprobó**
+
+- 162 pruebas de las pantallas, 36 de ellas nuevas. Las 28 primeras fallaron antes de escribir el código. Mutaciones de las reglas que cambiaron: 180, y quedan 6 sin detectar que no cambian lo que se ve.
+- En un navegador, con la API real: crear un médico y una empresa, asignarlo, registrar la orden y el logo; supervisión abre el mes; el médico nuevo entra y ve su empresa. También renovar una orden, desactivar una empresa, cambiar una clave y quitar el acceso, que bloquea la entrada.
+- 19 vistas a 390, 1000, 1440 y 1920 px, sin textos cortados, botones menores de 44 px ni bajo contraste.
+
+**Pendiente**
+
+- Una pantalla para el catálogo, cuando el médico lo valide. La API solo lo lee.
+- Probar la instalación en el servidor Windows.
+
 ## 2026-12-18 · Pantallas en React, estilo Lámpara
 
 El dueño del proyecto eligió el estilo E. Con él quedan hechas las pantallas P1 a P5: ingreso, mis empresas, llenado, tablero y reporte sumado.
@@ -34,7 +58,6 @@ El dueño del proyecto eligió el estilo E. Con él quedan hechas las pantallas 
 
 **Pendiente**
 
-- Pantallas de administración (P7 y P8): empresas, órdenes, asignaciones, usuarios y catálogo. Mientras tanto se usa Scalar.
 - Que un médico recorra el llenado y diga si es más cómodo que su Excel.
 - Tres componentes (`Campo`, `Hoja` y `Revision`) tienen entre 11 y 13 ramas, sobre la meta de 10. Están cubiertos por pruebas.
 

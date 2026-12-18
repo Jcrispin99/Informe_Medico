@@ -397,7 +397,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 3. Empresas.** P7, órdenes, asignaciones y usuarios.
 *Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.
-*Avance (2026-12-18):* backend listo. Faltan sus pantallas, P7 y P8, y cargar los datos reales. Mientras tanto se usa Scalar.
+*Avance (2026-12-18):* lista, en la API y en las pantallas. Falta cargar los datos reales. El catálogo se corrige en el código hasta que el médico lo valide (Q8 a Q18): no tiene pantalla.
 
 **Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
 *Lista cuando:* un médico completa y envía un mes real.

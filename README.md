@@ -18,7 +18,7 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 |---|---|---|
 | Médica | `ana@infmen.test` | Llenar un mes a medias, explicar un número que no cuadra y enviarlo |
 | Supervisora | `carla@infmen.test` | Ver cómo va cada empresa, devolver una entrega y cerrar un reporte |
-| Administrador | `admin@infmen.test` | Ver el tablero y los reportes. Sus pantallas propias faltan: empresas y usuarios se cargan con Scalar |
+| Administrador | `admin@infmen.test` | Crear usuarios y empresas, poner logos, asignar médicos y registrar órdenes de servicio |
 
 ## Estructura
 
@@ -151,6 +151,12 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 ```
 
 **5. Comprobar.** Abre `https://TU_SITIO/`, entra con el administrador que configuraste y verás el tablero vacío. Scalar no aparece en el servidor, a propósito.
+
+**6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
+
+1. Como administrador, en **Usuarios**, crea a los médicos y a quien supervisa.
+2. En **Empresas**, agrega cada empresa. En su ficha asigna sus médicos y luego registra su orden de servicio, con uno de ellos como titular.
+3. Entra como supervisor y abre el mes. Cada médico ya ve lo que le toca llenar.
 
 **Para actualizar:** detén el sitio y su grupo de aplicaciones en IIS, copia la nueva publicación, repite `preparar-bd` y vuelve a iniciarlos.
 
