@@ -2,6 +2,29 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Etapa 3, backend de empresas y usuarios
+
+| Qué | Por qué |
+|---|---|
+| Todo cambio a órdenes y médicos pasa por `Empresa` | Las reglas cruzan varias partes; así se revisan en un solo lugar |
+| `Version` en la empresa | Si dos personas guardan a la vez, la segunda se rechaza en vez de pisar a la primera |
+| El RUC se valida con su dígito final | Detecta un número mal escrito, no solo uno incompleto |
+| El tipo del logo se reconoce por su contenido, solo PNG o JPG | El nombre del archivo lo elige quien lo sube. SVG puede traer código |
+| El logo va en tabla aparte | Para no cargar imágenes al listar empresas |
+| El médico ve solo las empresas asignadas **hoy**, con fecha de Perú | Es el menor acceso que necesita. Lo ajeno responde 404, para no revelar que existe |
+| El rol de un usuario no cambia | Las asignaciones dependen de que sea médico |
+| Scalar en vez de Swagger | Hace lo mismo y ya lo usan los otros proyectos. Con la sesión integrada, ejemplos que funcionan y sin enviar nada a internet |
+
+**Errores encontrados y corregidos**
+
+- La base de ejemplo usaba el mismo RUC que el ejemplo de Scalar: el primer intento a mano habría dado «repetido».
+- Scalar mostraba botones para publicar la API en su nube. Se ocultaron, y una prueba lo vigila.
+
+**Pendiente**
+
+- Historial de quién cambió qué (etapa 5).
+- Si un administrador repone una clave, las sesiones ya abiertas siguen hasta 8 horas. Para cortar el acceso de inmediato hay que desactivar la cuenta.
+
 ## 2026-12-18 · Etapa 2, backend base
 
 | Qué | Por qué |

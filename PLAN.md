@@ -1,6 +1,6 @@
 # InfMen: reporte mensual de salud ocupacional
 
-**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** etapa 2 en curso (backend base listo)
+**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** backend de las etapas 2 y 3 listo
 
 Cada punto lleva una de estas marcas:
 
@@ -247,7 +247,7 @@ Si el divisor es 0, se muestra «—».
 - Enviar 2.7.1, 5.10 o 10.8 mayores a 0 sin detalle.
 - Crear dos reportes de la misma empresa y mes, o uno de un mes futuro.
 - Cambiar valores ya enviados o cerrados.
-- Guardar un RUC que no tenga 11 dígitos o que ya exista.
+- Guardar un RUC mal escrito o que ya exista. Se revisan los 11 dígitos y el último, que se calcula con los otros diez.
 
 **Lo que el sistema avisa, pero deja pasar**
 
@@ -315,8 +315,8 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
 |---|---|---|
 | **Empresa** | Razón social, nombre comercial, RUC, logo, dirección, correo, teléfono, persona de contacto, activa | RUC único. No se borra, se desactiva |
 | **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | Una sola vigente por empresa |
-| **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único |
-| **Asignación** | Médico, empresa, desde, hasta | El titular debe estar asignado |
+| **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único. El rol no cambia: si alguien cambia de función, se le crea otra cuenta |
+| **Asignación** | Médico, empresa, desde, hasta | El titular debe estar asignado hasta que termine su orden. Un mismo médico no se asigna dos veces en las mismas fechas |
 | **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
 | **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
@@ -386,6 +386,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 3. Empresas.** P7, órdenes, asignaciones y usuarios.
 *Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.
+*Avance (2026-12-18):* backend listo. Falta la parte de React y cargar los datos reales.
 
 **Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
 *Lista cuando:* un médico completa y envía un mes real.
