@@ -80,6 +80,19 @@ public sealed class AvisosPruebas
     public void A9_compara_el_total_de_trabajadores_con_el_mes_anterior(int? anterior, int ahora, string esperado) =>
         Assert.Equal(esperado, Reglas($"0.2={ahora}", anterior));
 
+    [Theory]
+    [InlineData("1.3.2=3 1.3.1=2", "Hay más .+ Revisa 1.3.2.")]
+    [InlineData("1.3.3=3 1.3.2=2", "Hay más .+ Revisa 1.3.3.")]
+    [InlineData("1.1.1=0 1.1.2=0 1.1.3=0 2.1.1=1 2.5.1=1", "Hay más .+ Revisa 2.1.1, 2.5.1.")]
+    [InlineData("1.2.1=0 1.2.2=0 1.2.3=0 2.1.2=1", "Hay más .+ Revisa 2.1.2.")]
+    [InlineData("0.2=100 4.1=60 4.2=50", "Hay más .+ Revisa 4.1 \\+ 4.2.")]
+    [InlineData("3.2=1 3.3=2 3.1=2", "Hay más .+ Revisa 3.2 \\+ 3.3.")]
+    [InlineData("6.1=0 6.2=1 6.3=0 6.4=0 6.5=0 6.6=0", "Hay días .+ Revisa 6.6.")]
+    [InlineData("6.3=1 8.1=0", "Hay días .+ Revisa 6.3 y 8.1.")]
+    [InlineData("0.2=200", "pasó de 100 a 200. Revisa 0.2.")]
+    public void Cada_aviso_dice_que_pasa_y_donde_mirar(string valores, string mensaje) =>
+        Assert.Matches($"{mensaje}$", Assert.Single(Avisos.Revisar(Valores(valores), 100)).Mensaje);
+
     [Fact]
     public void Mientras_falte_un_dato_no_avisa() => Assert.Equal("", Reglas("1.1.1=0 1.1.2=0 2.1.1=9 3.1=5 1.3.2=4 6.2=3 6.3=1", 10));
 
@@ -90,6 +103,13 @@ public sealed class AvisosPruebas
             "1.1.1=10 1.1.2=2 1.1.3=1 1.2.1=20 1.2.2=3 1.2.3=2 1.3.2=3 1.3.3=2 6.1=1 6.2=2 6.3=3 6.4=4 6.5=5 0.2=200 4.1=50 4.2=1 4.3=0 4.4=3 4.5=4 4.6=5"));
 
         Assert.Equal([13, 25, 66.7m, 15, 25, 0.5m, 0, 1.5m, 2, 2.5m], calculados.Select(c => c.Valor));
+        Assert.Equal(
+            [
+                "Total de exámenes preocupacionales (exámenes)", "Total de exámenes anuales (exámenes)", "Cumplimiento de exámenes de retiro (%)",
+                "Total de días de descanso (días)", "Trabajadores con sobrepeso (%)", "Trabajadores con obesidad (%)", "Trabajadores con dislipidemia (%)",
+                "Trabajadores con diabetes (%)", "Trabajadores con hipertensión (%)", "Trabajadores con RC elevado (%)"
+            ],
+            calculados.Select(c => $"{c.Nombre} ({c.Unidad})"));
     }
 
     [Fact]

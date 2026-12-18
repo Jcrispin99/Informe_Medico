@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using InfMen.Api.Catalogo;
 using InfMen.Api.Reportes;
 using InfMen.Dominio.Comun;
 using InfMen.Dominio.Reportes;
@@ -37,6 +38,8 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
 
         Assert.Equal((41, 71), (suya.Valores.Count, deTitular.Valores.Count));
         Assert.DoesNotContain(suya.Valores, v => v.Codigo == "0.2");
+        var catalogo = await (await Admin.GetAsync("/api/catalogo")).Leer<List<SeccionDto>>();
+        Assert.Equal(catalogo.SelectMany(s => s.Indicadores).Select(i => i.Codigo), deTitular.Valores.Select(v => v.Codigo));
         await Guardar(medicos[1], suya.Id, ("0.2", 200)).Rechaza(HttpStatusCode.BadRequest, "0.2");
         await Guardar(medicos[1], suya.Id, ("9.9", 1)).Rechaza(HttpStatusCode.BadRequest, "9.9");
     }
@@ -123,7 +126,7 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
         await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "5.10");
         await Poner("1.1.1", 1, "algo").Rechaza(HttpStatusCode.BadRequest, "1.1.1");
         await Poner("5.10", null, "algo").Rechaza(HttpStatusCode.BadRequest, "cantidad");
-        await Poner("5.10", 2, new string('x', 501)).Rechaza(HttpStatusCode.BadRequest, "500");
+        await Poner("5.10", 2, new string('x', 501)).Rechaza(HttpStatusCode.BadRequest, "el detalle de 5.10 admite hasta 500");
 
         await (await Poner("5.10", 2, " Manejo defensivo ")).Leer<EntregaDetalle>();
         await (await Enviar(ana, id)).Leer<EntregaDetalle>();
@@ -143,7 +146,23 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
 
         Assert.Equal((4, 90, null), (Anterior(ana, "1.1.1"), Anterior(ana, "0.2"), Anterior(ana, "1.1.2")));
         Assert.Equal(6, Anterior(luis, "1.1.1"));
+
+        await CambiarTitular((await AbrirPara(empresa)).Id, medicos[1].Id, "Ana renunció");
+        Assert.Equal((6, 90), (Anterior(await MiEntrega(medicos[1]), "1.1.1"), Anterior(await MiEntrega(medicos[1]), "0.2")));
         static long? Anterior(EntregaDetalle entrega, string codigo) => entrega.Valores.Single(v => v.Codigo == codigo).MesAnterior;
+    }
+
+    [Fact]
+    public async Task Un_medico_con_dos_empresas_ve_sus_entregas_por_nombre_de_empresa()
+    {
+        var (zeta, medicos) = await Preparar(nombre: "Zeta");
+        var (alfa, _) = await Preparar(nombre: "Alfa");
+        await Asignar(alfa, medicos[0].Id, Inicio);
+        await Abrir();
+
+        var mias = await (await medicos[0].Cliente.GetAsync("/api/entregas")).Leer<List<EntregaResumen>>();
+
+        Assert.Equal([(alfa, "Alfa", false), (zeta, "Zeta", true)], mias.Select(e => (e.Empresa.Id, e.Empresa.RazonSocial, e.EsTitular)));
     }
 
     [Fact]
@@ -167,9 +186,12 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
     {
         var (ana, id, reporte) = await UnaEntregaAbierta();
 
+        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 71 indicadores: 0.1, 0.2, 1.1.1, 1.1.2, 1.1.3, 1.2.1, 1.2.2, 1.2.3, 1.3.1, 1.3.2…");
         await SinActividad(ana, id);
         await Guardar(ana, id, ("1.1.1", null), ("10.8", null));
-        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 2 indicadores: 1.1.1, 10.8");
+        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 2 indicadores: 1.1.1, 10.8.");
+        await Guardar(ana, id, ("10.8", 0));
+        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Falta 1 indicador: 1.1.1.");
         await Guardar(ana, id, ("1.1.1", 0), ("10.8", 0));
         var enviada = await (await Enviar(ana, id)).Leer<EntregaDetalle>();
 
@@ -183,7 +205,7 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
-    public async Task Lo_que_no_cuadra_se_envia_solo_con_una_explicacion_que_ve_elSupervisor()
+    public async Task Lo_que_no_cuadra_se_envia_solo_con_una_explicacion_que_ve_el_supervisor()
     {
         var (ana, id, reporte) = await UnaEntregaAbierta();
         await SinActividad(ana, id);
@@ -192,12 +214,32 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
         Assert.Equal("A1", conAviso.Avisos.Single().Regla);
         await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "A1");
         await Enviar(ana, id, ("A1", " ")).Rechaza(HttpStatusCode.BadRequest, "A1");
+        await Enviar(ana, id, ("A1", new string('x', 501))).Rechaza(HttpStatusCode.BadRequest, "la explicación de A1 admite hasta 500");
         await Enviar(ana, id, ("A1", "Se citó a cesados de octubre"), ("A7", "No viene al caso")).ContinueWith(r => r.Result.Leer<EntregaDetalle>()).Unwrap();
 
         var aviso = (await Ver(reporte)).Avisos.Single();
         Assert.Equal("A1", aviso.Regla);
         Assert.Equal(("Persona de prueba", "Se citó a cesados de octubre"), aviso.Explicaciones.Select(e => (e.Medico, e.Texto)).Single());
         Assert.Equal("Se citó a cesados de octubre", (await MiEntrega(ana)).Avisos.Single().Explicacion);
+    }
+
+    [Fact]
+    public async Task Al_corregir_una_entrega_solo_quedan_las_explicaciones_que_aun_hacen_falta()
+    {
+        var (ana, id, reporte) = await UnaEntregaAbierta();
+        await SinActividad(ana, id);
+        await Guardar(ana, id, ("1.3.2", 3));
+        await (await Enviar(ana, id, ("A1", "uno"))).Leer<EntregaDetalle>();
+        await Devolver(reporte, id, "Revisa los retiros");
+        await Guardar(ana, id, ("1.3.2", 0), ("1.3.3", 2));
+        await (await Enviar(ana, id, ("A2", "dos"))).Leer<EntregaDetalle>();
+        await Devolver(reporte, id, "Otra vez");
+
+        var conAmbos = await (await Guardar(ana, id, ("1.3.2", 1))).Leer<EntregaDetalle>();
+        Assert.Equal([("A1", null), ("A2", "dos")], conAmbos.Avisos.Select(a => (a.Regla, a.Explicacion)));
+        await (await Enviar(ana, id, ("A1", "tres"), ("A2", "cuatro"))).Leer<EntregaDetalle>();
+
+        Assert.Equal([("A1", "tres"), ("A2", "cuatro")], (await Ver(reporte)).Avisos.Select(a => (a.Regla, a.Explicaciones.Single().Texto)));
     }
 
     [Fact]

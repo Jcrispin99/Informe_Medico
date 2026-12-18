@@ -28,9 +28,9 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
 
     protected sealed record Medico(int Id, HttpClient Cliente);
 
-    protected async Task<(int Empresa, Medico[] Medicos)> Preparar(int medicos = 1)
+    protected async Task<(int Empresa, Medico[] Medicos)> Preparar(int medicos = 1, string nombre = "Empresa")
     {
-        var empresa = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Empresa"))).Leer<EmpresaDetalle>()).Id;
+        var empresa = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), nombre))).Leer<EmpresaDetalle>()).Id;
         var lista = new List<Medico>();
         for (var i = 0; i < medicos; i++) lista.Add(await Contratar(empresa, Inicio));
         await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos("OS-1", Inicio, null, lista[0].Id))).Leer<EmpresaDetalle>();
@@ -40,9 +40,15 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
     protected async Task<Medico> Contratar(int empresa, DateOnly desde, DateOnly? hasta = null)
     {
         var (id, cliente) = await Api.Entrar(Rol.Medico);
-        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(id, desde, hasta))).Leer<EmpresaDetalle>();
+        await Asignar(empresa, id, desde, hasta);
         return new Medico(id, cliente);
     }
+
+    protected async Task Asignar(int empresa, int medico, DateOnly desde, DateOnly? hasta = null) =>
+        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta))).Leer<EmpresaDetalle>();
+
+    protected async Task<List<MovimientoDto>> Historial(int reporte) =>
+        await (await Supervisor.GetAsync($"/api/reportes/{reporte}/historial")).Leer<List<MovimientoDto>>();
 
     protected async Task<Tablero> Abrir(Mes? mes = null) =>
         await (await Supervisor.PostAsJsonAsync("/api/reportes/abrir", new AbrirDatos((mes ?? Pasado).ToString()))).Leer<Tablero>();

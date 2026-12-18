@@ -77,23 +77,21 @@ public sealed class Entrega
         ExigirQueSePuedaLlenar();
         ExigirCompleta(indicadores);
         Explicar(Avisos(indicadores, trabajadoresMesAnterior), explicaciones);
-        (Estado, EnviadaEl, Observacion) = (EstadoEntrega.Enviada, cuando, null);
-        Version++;
+        EnviadaEl = cuando;
+        Quedar(EstadoEntrega.Enviada, observacion: null);
     }
 
     internal void Devolver(string observacion)
     {
         if (Estado is EstadoEntrega.Borrador or EstadoEntrega.Devuelta)
             throw new ReglaIncumplidaException("Esta entrega todavía no fue enviada: el médico aún puede cambiarla.");
-        (Estado, Observacion) = (EstadoEntrega.Devuelta, observacion);
-        Version++;
+        Quedar(EstadoEntrega.Devuelta, observacion);
     }
 
     internal void Retirar(string motivo)
     {
         if (Estado == EstadoEntrega.Retirada) throw new ReglaIncumplidaException("Esta entrega ya está retirada.");
-        (Estado, Observacion) = (EstadoEntrega.Retirada, motivo);
-        Version++;
+        Quedar(EstadoEntrega.Retirada, motivo);
     }
 
     /// <summary>Le pasa a otra entrega los valores de esos indicadores.</summary>
@@ -107,6 +105,12 @@ public sealed class Entrega
 
         Version++;
         nueva.Version++;
+    }
+
+    private void Quedar(EstadoEntrega estado, string? observacion)
+    {
+        (Estado, Observacion) = (estado, observacion);
+        Version++;
     }
 
     private string? Escrito(Indicador indicador) => ValorDe(indicador)?.ToString();

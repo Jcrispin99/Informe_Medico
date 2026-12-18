@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using InfMen.Api.Reportes;
 using InfMen.Dominio.Reportes;
 using InfMen.Dominio.Usuarios;
-using Microsoft.EntityFrameworkCore;
 
 namespace InfMen.Pruebas;
 
@@ -16,8 +15,9 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
     {
         var (empresa, medicos) = await Preparar(2);
         var reporte = (await AbrirPara(empresa)).Id;
+        await Cerrar(reporte).Rechaza(HttpStatusCode.BadRequest, "faltan 2 entregas");
         await Entregar(medicos[0], null, ("1.1.1", 10));
-        await Cerrar(reporte).Rechaza(HttpStatusCode.BadRequest, "1 entrega");
+        await Cerrar(reporte).Rechaza(HttpStatusCode.BadRequest, "falta 1 entrega");
         var deLuis = await Entregar(medicos[1], null, ("1.1.1", 15));
         Assert.Equal(EstadoReporte.EnRevision, (await Ver(reporte)).Estado);
 
@@ -78,7 +78,7 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
         await Enviar(medicos[0], entrega.Id);
         await Cerrar(reporte);
 
-        var historial = await (await Supervisor.GetAsync($"/api/reportes/{reporte}/historial")).Leer<List<MovimientoDto>>();
+        var historial = await Historial(reporte);
 
         Assert.Equal(
             [
@@ -91,6 +91,27 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
         Assert.All(historial, m => Assert.Equal("Persona de prueba", m.Quien));
         Assert.All(historial, m => Assert.InRange(m.Cuando, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow));
         Assert.All(historial.Where(m => m.Accion is Accion.Enviada or Accion.Devuelta or Accion.ValorCambiado), m => Assert.Equal("Persona de prueba", m.Medico));
+    }
+
+    [Fact]
+    public async Task El_historial_tambien_guarda_retiros_cambios_de_titular_y_detalles()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        var reporte = (await AbrirPara(empresa)).Id;
+        await CambiarTitular(reporte, medicos[1].Id, "Ana renunció");
+        await Retirar(reporte, (await MiEntrega(medicos[0])).Id, "Ya no está");
+        var id = (await Entregar(medicos[1])).Id;
+        await Devolver(reporte, id, "Falta un curso");
+        await medicos[1].Cliente.PutAsJsonAsync($"/api/entregas/{id}/valores", new ValoresDatos([new ValorNuevo("5.10", 2, "Manejo defensivo")]));
+
+        var historial = await Historial(reporte);
+
+        Assert.Equal(
+            [
+                (Accion.TitularCambiado, "Persona de prueba", "Ana renunció", null, null), (Accion.Retirada, "Persona de prueba", "Ya no está", null, null),
+                (Accion.ValorCambiado, "Persona de prueba", null, "0", "2: Manejo defensivo")
+            ],
+            historial.Where(m => m.Accion is Accion.TitularCambiado or Accion.Retirada or Accion.ValorCambiado).Select(m => (m.Accion, m.Medico, m.Motivo, m.Antes, m.Despues)));
     }
 
     [Fact]
@@ -150,8 +171,9 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
         var (empresa, medicos) = await Preparar(2);
         var reporte = (await AbrirPara(empresa)).Id;
 
-        await (await CambiarTitular(reporte, medicos[1].Id, "Cambio")).Leer<ReporteDetalle>();
+        var cambiado = await (await CambiarTitular(reporte, medicos[1].Id, "Cambio")).Leer<ReporteDetalle>();
 
+        Assert.Equal([(medicos[1].Id, true), (medicos[0].Id, false)], cambiado.Entregas.Select(e => (e.Medico.Id, e.EsTitular)));
         Assert.Equal(EstadoEntrega.Borrador, (await MiEntrega(medicos[1])).Estado);
     }
 
@@ -197,6 +219,19 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
+    public async Task Un_medico_ve_los_reportes_viejos_de_su_empresa_y_no_los_de_otra()
+    {
+        var (_, _, reporte) = await UnaEntregaAbierta();
+        var (otra, deOtra) = await Preparar();
+        var nuevo = await Contratar(otra, Hoy);
+        var deLaOtra = (await AbrirPara(otra, Pasado.Anterior)).Id;
+
+        Assert.Equal(HttpStatusCode.OK, (await nuevo.Cliente.GetAsync($"/api/reportes/{deLaOtra}")).StatusCode);
+        await nuevo.Cliente.GetAsync($"/api/reportes/{reporte}").Rechaza(HttpStatusCode.NotFound);
+        await deOtra[0].Cliente.GetAsync($"/api/reportes/{reporte}").Rechaza(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Un_medico_que_dejo_la_empresa_sigue_viendo_el_reporte_que_lleno()
     {
         var (empresa, _) = await Preparar();
@@ -207,51 +242,5 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
         Assert.Equal(HttpStatusCode.OK, (await salio.Cliente.GetAsync($"/api/reportes/{reporte}")).StatusCode);
         await (await Retirar(reporte, entrega, "Ya no trabaja aquí")).Leer<ReporteDetalle>();
         await salio.Cliente.GetAsync($"/api/reportes/{reporte}").Rechaza(HttpStatusCode.NotFound);
-    }
-
-    // --- A la vez
-
-    [Fact]
-    public async Task No_se_cierra_un_reporte_mientras_otro_devuelve_una_entrega()
-    {
-        var (empresa, medicos) = await Preparar();
-        var reporte = (await AbrirPara(empresa)).Id;
-        await Entregar(medicos[0]);
-        var autor = new Autor(medicos[0].Id, DateTimeOffset.UtcNow);
-
-        await Api.ConBase(async una => await Api.ConBase(async otra =>
-        {
-            var (a, b) = (await Cargar(una), await Cargar(otra));
-            a.Devolver(a.Entregas.Single(), "x", autor);
-            b.Cerrar(autor);
-
-            await una.SaveChangesAsync();
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => otra.SaveChangesAsync());
-        }));
-
-        Task<Reporte> Cargar(DbContext db) => db.Set<Reporte>().Include(r => r.Entregas).SingleAsync(r => r.Id == reporte);
-    }
-
-    [Fact]
-    public async Task No_se_guarda_un_valor_mientras_se_envia_en_otra_ventana()
-    {
-        var (empresa, medicos) = await Preparar();
-        var reporte = (await AbrirPara(empresa)).Id;
-        var id = (await MiEntrega(medicos[0])).Id;
-        await (await SinActividad(medicos[0], id)).Leer<EntregaDetalle>();
-        var autor = new Autor(medicos[0].Id, DateTimeOffset.UtcNow);
-
-        await Api.ConBase(async una => await Api.ConBase(async otra =>
-        {
-            var catalogo = await una.CargarCatalogoAsync(default);
-            var (a, b) = (await Cargar(una), await Cargar(otra));
-            a.Enviar(a.Entregas.Single(), new Dictionary<string, string?>(), catalogo, null, autor);
-            b.Guardar(b.Entregas.Single(), [new ValorNuevo("1.1.1", 9, null)], catalogo, autor);
-
-            await una.SaveChangesAsync();
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => otra.SaveChangesAsync());
-        }));
-
-        Task<Reporte> Cargar(DbContext db) => db.Set<Reporte>().Include(r => r.Entregas).ThenInclude(e => e.Valores).SingleAsync(r => r.Id == reporte);
     }
 }

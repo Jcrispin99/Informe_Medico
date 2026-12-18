@@ -17,14 +17,14 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
     [Fact]
     public async Task Abrir_crea_un_reporte_por_empresa_con_una_entrega_por_medico()
     {
-        var (empresa, medicos) = await Preparar(2);
+        var (empresa, medicos) = await Preparar(3);
 
         var reporte = await AbrirPara(empresa);
 
         Assert.Equal(EstadoReporte.Abierto, reporte.Estado);
-        Assert.Equal(medicos.Select(m => m.Id), reporte.Entregas.Select(e => e.Medico.Id).Order());
+        Assert.Equal(medicos.Select(m => m.Id), reporte.Entregas.Select(e => e.Medico.Id));
         Assert.Equal((medicos[0].Id, 71), reporte.Entregas.Where(e => e.EsTitular).Select(e => (e.Medico.Id, e.Total)).Single());
-        Assert.Equal((medicos[1].Id, 41), reporte.Entregas.Where(e => !e.EsTitular).Select(e => (e.Medico.Id, e.Total)).Single());
+        Assert.Equal([41, 41], reporte.Entregas.Where(e => !e.EsTitular).Select(e => e.Total));
         Assert.All(reporte.Entregas, e => Assert.Equal((EstadoEntrega.Borrador, 0), (e.Estado, e.Llenos)));
     }
 
@@ -107,7 +107,55 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
         await automatica.AbrirMesAnteriorAsync(default);
 
         var tablero = await (await Supervisor.GetAsync($"/api/reportes?mes={Pasado}")).Leer<Tablero>();
-        Assert.Contains(tablero.Reportes, r => r.Empresa.Id == empresa);
+        var reporte = tablero.Reportes.Single(r => r.Empresa.Id == empresa);
+        Assert.Equal((Accion.Abierto, "Sistema", null), (await Historial(reporte.Id)).Select(m => (m.Accion, m.Quien, m.Medico)).Single());
+    }
+
+    [Fact]
+    public async Task Un_mes_se_puede_abrir_desde_su_primer_dia_en_Peru()
+    {
+        var (empresa, _) = await Preparar();
+        Task AbrirMarzo(string ahora) => Api.ConBase(db => db.AbrirAsync(Mes.Crear("2026-03"), null, new Calendario(new RelojFijo(DateTimeOffset.Parse(ahora))), default));
+
+        await Assert.ThrowsAsync<ReglaIncumplidaException>(() => AbrirMarzo("2026-03-01T04:59:59Z"));
+        await AbrirMarzo("2026-03-01T05:00:00Z");
+
+        Assert.Contains((await (await Supervisor.GetAsync("/api/reportes?mes=2026-03")).Leer<Tablero>()).Reportes, r => r.Empresa.Id == empresa);
+    }
+
+    private sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => ahora;
+    }
+
+    [Fact]
+    public async Task Si_cambio_la_orden_a_mitad_de_mes_vale_la_ultima()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        var orden = (await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.Single().Id;
+        var cambio = Pasado.Primero.AddDays(10);
+        await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden}", new OrdenDatos("OS-1", Inicio, cambio.AddDays(-1), medicos[0].Id))).Leer<EmpresaDetalle>();
+        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos("OS-2", cambio, null, medicos[1].Id))).Leer<EmpresaDetalle>();
+
+        var reporte = await Ver((await AbrirPara(empresa)).Id);
+
+        Assert.Equal(("OS-2", medicos[1].Id), (reporte.OrdenNumero, reporte.Entregas.Single(e => e.EsTitular).Medico.Id));
+        Assert.Equal("OS-1", (await Ver((await AbrirPara(empresa, Pasado.Anterior)).Id)).OrdenNumero);
+    }
+
+    [Fact]
+    public async Task El_tablero_va_por_orden_alfabetico_y_cada_empresa_sale_una_vez()
+    {
+        var conReporte = new[] { (await Preparar(nombre: "Zeta")).Empresa, (await Preparar(nombre: "Alfa")).Empresa };
+        var sinOrden = new List<int>();
+        foreach (var nombre in new[] { "Zinc", "Acero" })
+            sinOrden.Add((await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), nombre))).Leer<EmpresaDetalle>()).Id);
+
+        var tablero = await Abrir();
+
+        Assert.Equal(["Alfa", "Zeta"], tablero.Reportes.Where(r => conReporte.Contains(r.Empresa.Id)).Select(r => r.Empresa.RazonSocial));
+        Assert.Equal(["Acero", "Zinc"], tablero.SinReporte.Where(e => sinOrden.Contains(e.Id)).Select(e => e.RazonSocial));
+        Assert.Empty(tablero.SinReporte.Select(e => e.Id).Intersect(tablero.Reportes.Select(r => r.Empresa.Id)));
     }
 
     [Fact]

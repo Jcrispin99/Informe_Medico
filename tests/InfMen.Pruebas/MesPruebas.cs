@@ -15,6 +15,7 @@ public sealed class MesPruebas
         Assert.Equal(new DateOnly(2028, 3, 5), febrero.Limite);
         Assert.Equal(enero, febrero.Anterior);
         Assert.Equal("2027-12", enero.Anterior.ToString());
+        Assert.Equal("2000-01", Mes.Crear("2000-01").ToString());
     }
 
     [Theory]

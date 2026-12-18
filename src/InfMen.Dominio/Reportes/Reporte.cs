@@ -108,8 +108,7 @@ public sealed class Reporte
         ExigirSinCerrar();
         var observacion = MotivoValido(motivo);
         entrega.Devolver(observacion);
-        Anotar(new Movimiento(Accion.Devuelta, autor) { MedicoId = entrega.MedicoId, Motivo = observacion });
-        Version++;
+        Decidir(new Movimiento(Accion.Devuelta, autor) { MedicoId = entrega.MedicoId, Motivo = observacion });
     }
 
     public void Retirar(Entrega entrega, string? motivo, Autor autor)
@@ -118,8 +117,7 @@ public sealed class Reporte
         if (EsTitular(entrega)) throw new ReglaIncumplidaException("Es el médico titular: primero nombra a otro para este mes.");
         var razon = MotivoValido(motivo);
         entrega.Retirar(razon);
-        Anotar(new Movimiento(Accion.Retirada, autor) { MedicoId = entrega.MedicoId, Motivo = razon });
-        Version++;
+        Decidir(new Movimiento(Accion.Retirada, autor) { MedicoId = entrega.MedicoId, Motivo = razon });
     }
 
     /// <summary>Cambia el titular solo en este mes. Los datos de toda la empresa pasan al nuevo, que debe revisarlos.</summary>
@@ -134,8 +132,7 @@ public sealed class Reporte
         _entregas.Single(EsTitular).Pasar(catalogo.Indicadores.Except(catalogo.QueLlena(esTitular: false)), nueva);
         TitularId = medicoId;
         if (nueva.Estado == EstadoEntrega.Enviada) nueva.Devolver("Ahora eres el médico titular de este mes: revisa los datos de toda la empresa y vuelve a enviar.");
-        Anotar(new Movimiento(Accion.TitularCambiado, autor) { MedicoId = medicoId, Motivo = razon });
-        Version++;
+        Decidir(new Movimiento(Accion.TitularCambiado, autor) { MedicoId = medicoId, Motivo = razon });
     }
 
     public void Cerrar(Autor autor)
@@ -144,8 +141,7 @@ public sealed class Reporte
         if (PorEnviar > 0)
             throw new ReglaIncumplidaException(PorEnviar == 1 ? "Todavía falta 1 entrega por enviar." : $"Todavía faltan {PorEnviar} entregas por enviar.");
         (CerradoEl, CerradoPorId) = (autor.Cuando, autor.UsuarioId);
-        Anotar(new Movimiento(Accion.Cerrado, autor));
-        Version++;
+        Decidir(new Movimiento(Accion.Cerrado, autor));
     }
 
     public void Reabrir(string? motivo, Autor autor)
@@ -153,11 +149,17 @@ public sealed class Reporte
         if (Estado != EstadoReporte.Cerrado) throw new ReglaIncumplidaException("El reporte no está cerrado.");
         var razon = MotivoValido(motivo);
         (CerradoEl, CerradoPorId) = (null, null);
-        Anotar(new Movimiento(Accion.Reabierto, autor) { Motivo = razon });
-        Version++;
+        Decidir(new Movimiento(Accion.Reabierto, autor) { Motivo = razon });
     }
 
     private void Anotar(Movimiento movimiento) => _movimientos.Add(movimiento);
+
+    /// <summary>Anota una acción del supervisor. Si hay dos a la vez sobre el mismo reporte, la segunda se rechaza.</summary>
+    private void Decidir(Movimiento movimiento)
+    {
+        Anotar(movimiento);
+        Version++;
+    }
 
     private void ExigirSinCerrar()
     {
