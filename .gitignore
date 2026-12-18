@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Configuración del servidor, con claves
+appsettings.Production.json
+
 # User-specific files
 *.rsuser
 *.suo

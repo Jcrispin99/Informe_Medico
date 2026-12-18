@@ -5,10 +5,11 @@ namespace InfMen.Api.Comun;
 /// <summary>La fecha de hoy en Perú, sin importar dónde esté el servidor.</summary>
 public sealed class Calendario(TimeProvider reloj)
 {
-    private static readonly TimeZoneInfo Lima = TimeZoneInfo.FindSystemTimeZoneById("America/Lima");
+    // Perú no tiene horario de verano. Buscar la zona por nombre falla en los servidores que no la traen.
+    private static readonly TimeSpan Peru = TimeSpan.FromHours(-5);
 
     public DateTimeOffset Ahora => reloj.GetUtcNow();
-    public DateOnly Hoy => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Ahora, Lima).DateTime);
+    public DateOnly Hoy => DateOnly.FromDateTime(Ahora.ToOffset(Peru).DateTime);
 
     /// <summary>El mes que se está reportando: el último que ya terminó.</summary>
     public Mes MesPorReportar => Mes.De(Hoy).Anterior;
