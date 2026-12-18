@@ -17,8 +17,8 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 | Entra como | Correo | Qué puedes probar |
 |---|---|---|
 | Médica | `ana@infmen.test` | Llenar un mes a medias, explicar un número que no cuadra y enviarlo |
-| Supervisora | `carla@infmen.test` | Cargar empresas con su logo, médicos y órdenes de servicio, ver cómo va cada una, devolver una entrega y cerrar un reporte |
-| Administrador | `admin@infmen.test` | Crear usuarios, cambiar claves y quitar accesos. También puede cargar empresas |
+| Supervisora | `carla@infmen.test` | Cargar empresas con su logo, médicos y órdenes de servicio, crear la cuenta de un médico, ver cómo va cada una, devolver una entrega y cerrar un reporte |
+| Administrador | `admin@infmen.test` | Todo lo que hace la supervisora. Además, crear cualquier usuario, cambiar claves y quitar accesos |
 
 ## Estructura
 
@@ -154,9 +154,9 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 
 **6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
 
-1. Como administrador, en **Usuarios**, crea a los médicos y a quien supervisa.
-2. Entra como supervisor (o sigue como administrador). En **Empresas**, agrega cada empresa. En su ficha asigna sus médicos y luego registra su orden de servicio, con uno de ellos como titular.
-3. Como supervisor, abre el mes. Cada médico ya ve lo que le toca llenar.
+1. Como administrador, en **Usuarios**, crea a quien supervisa.
+2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa. En su ficha crea y asigna a sus médicos, y luego registra su orden de servicio, con uno de ellos como titular.
+3. En **Mes**, abre el mes. Cada médico ya ve lo que le toca llenar.
 
 **Para actualizar:** detén el sitio y su grupo de aplicaciones en IIS, copia la nueva publicación, repite `preparar-bd` y vuelve a iniciarlos.
 
@@ -171,7 +171,7 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 | `GET /api/empresas` y `/{id}` | Empresas, órdenes y médicos. El médico ve solo las que tiene asignadas hoy | Con sesión |
 | `GET /api/empresas/{id}/logo` | La imagen del logo | Con sesión |
 | `POST /api/empresas`, `PUT /{id}`, `PUT /{id}/logo` | Crear, corregir, desactivar y poner logo | Supervisor y administrador |
-| `GET /api/medicos` | Médicos con acceso, para asignarlos | Supervisor y administrador |
+| `GET` y `POST /api/medicos` | Médicos con acceso, para asignarlos, y crear la cuenta de uno | Supervisor y administrador |
 | `POST`, `PUT` y `DELETE` en `/api/empresas/{id}/medicos` | Asignar médicos por fechas | Supervisor y administrador |
 | `POST` y `PUT` en `/api/empresas/{id}/ordenes` | Órdenes de servicio y su titular | Supervisor y administrador |
 | `GET`, `POST` y `PUT` en `/api/usuarios`, `PUT /{id}/clave` | Usuarios y claves | Administrador |
@@ -183,10 +183,10 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 | `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
 | `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico, los calculados y los avisos | El médico, solo de sus empresas |
 | `GET /api/reportes/{id}/historial` | Quién hizo qué, cuándo y por qué | Supervisor y administrador |
-| `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor |
-| `POST /api/reportes/{id}/entregas/{entregaId}/devolver` o `/retirar` | Pedir una corrección o sacar a un médico ausente | Supervisor |
-| `PUT /api/reportes/{id}/titular` | Cambiar el titular solo en ese mes | Supervisor |
-| `POST /api/reportes/{id}/cerrar` o `/reabrir` | Cerrar, o reabrir con un motivo | Supervisor |
+| `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor y administrador |
+| `POST /api/reportes/{id}/entregas/{entregaId}/devolver` o `/retirar` | Pedir una corrección o sacar a un médico ausente | Supervisor y administrador |
+| `PUT /api/reportes/{id}/titular` | Cambiar el titular solo en ese mes | Supervisor y administrador |
+| `POST /api/reportes/{id}/cerrar` o `/reabrir` | Cerrar, o reabrir con un motivo | Supervisor y administrador |
 
 Los errores llegan como JSON con un `title` que se puede mostrar tal cual: 400 si falta o está mal un dato, 401 sin sesión, 403 sin permiso, 404 si no existe (o no es una empresa tuya) y 409 si está repetido o alguien lo cambió a la vez.
 

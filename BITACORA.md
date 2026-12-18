@@ -2,6 +2,28 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Administrador con todos los accesos, y supervisión crea médicos
+
+Lo pidió el dueño del proyecto. Cambia dos cosas de las entradas de abajo: el administrador ya no solo mira los reportes, y supervisión ya no tiene que pedir las cuentas de los médicos.
+
+| Qué | Por qué |
+|---|---|
+| El administrador puede todo lo que puede el supervisor: abrir el mes, devolver, retirar, cambiar el titular, cerrar y reabrir | Todos los accesos en una cuenta. El historial guarda que fue él |
+| El administrador no llena en nombre de un médico | Cada entrega es de quien atendió. Queda por confirmar con el dueño |
+| Tres permisos casi iguales son ahora uno, `Supervisar` | Tenían los mismos roles; uno solo no puede contradecirse |
+| `POST /api/medicos` crea la cuenta de un médico y no acepta un rol | Así supervisión no puede crear un administrador, ni por error |
+| El médico se crea en la ficha de la empresa y queda elegido para asignarlo | Es donde se nota que falta |
+| Corregir cuentas, cambiar claves y quitar accesos sigue siendo del administrador | Se acordó que supervisión solo crea |
+| El médico lee «Te la devolvieron», sin decir quién | Puede haber sido supervisión o administración |
+
+**Cómo se comprobó**
+
+- 224 pruebas de la API y 179 de las pantallas. Las primeras ocho fallaron antes del cambio.
+- Al revisar, el formulario de asignar heredaba el «Guardado.» del de crear. Se probó, se vio fallar y se corrigió.
+- Mutaciones: en la API, las 17 de permisos y cuentas se detectan. En las pantallas, 455: la primera medida dejó 77 sin detectar y mostró huecos, como el motivo cuando no se puede abrir el mes. Quedan 52, que son colores, textos de ayuda y el dibujo del anillo.
+- En un navegador, con la API real: supervisión crea a una médica, la asigna y ella entra; las cuentas le responden 403. El administrador registra la orden, abre el mes, devuelve, cierra y reabre.
+- 9 vistas a 390, 1000, 1440 y 1920 px, sin fallas.
+
 ## 2026-12-18 · Supervisión también carga empresas
 
 El dueño del proyecto lo pidió. Cambia lo que decía la entrada de abajo: ya no es solo del administrador.

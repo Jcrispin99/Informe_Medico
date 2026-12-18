@@ -41,13 +41,14 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por empr
 | D2 | Valores | Números enteros, de 0 en adelante. | [C] numéricos, [S] enteros |
 | D3 | Varios médicos | Cada médico llena **su propia entrega** y el sistema las suma. Reemplaza a la versión anterior, donde todos editaban el mismo reporte. | [S] |
 | D4 | Datos de toda la empresa | Los llena solo el **médico titular**, para no contarlos dos veces. | [S] |
-| D5 | Cierre | Lo hace el supervisor o superintendente. | [C] |
-| D6 | Reapertura | Solo el supervisor, escribiendo el motivo. | [S] |
+| D5 | Cierre | Lo hace el supervisor o superintendente, o el administrador. | [C] |
+| D6 | Reapertura | El supervisor o el administrador, escribiendo el motivo. | [S] |
 | D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. | [S] |
 | D8 | Tecnología | React y API REST. | [C] |
 | D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
 | D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
 | D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
+| D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas. No llena en nombre de un médico: cada entrega es de quien atendió. | [C] todos los accesos, [S] no llenar |
 
 ---
 
@@ -297,17 +298,18 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 - **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de la empresa pasan al nuevo titular, que debe revisarlos y enviarlos.
 - **Empresa sin orden en el mes:** no se le abre reporte. Aparece en el tablero con ese motivo.
 
-**Permisos**
+**Permisos.** El administrador puede todo lo que puede el supervisor, y además maneja las cuentas. Donde este plan dice que algo lo hace el supervisor, también puede hacerlo el administrador. El historial guarda quién fue.
 
 | Acción | Médico | Supervisor | Administrador |
 |---|---|---|---|
 | Llenar y enviar su entrega | Solo en sus empresas | No | No |
 | Ver el consolidado | Solo de sus empresas | Todas | Todas |
-| Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | No |
+| Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | Sí |
 | Ver el historial | No | Sí | Sí |
 | Exportar a Excel | Solo de sus empresas | Todas | Todas |
 | Empresas, logo, médicos asignados y órdenes | No | Sí | Sí |
-| Usuarios y catálogo | No | No | Sí |
+| Crear la cuenta de un médico | No | Sí | Sí |
+| Las demás cuentas, claves, accesos y catálogo | No | No | Sí |
 
 ---
 
@@ -345,8 +347,8 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 | P1 | Ingreso | Todos | Entrar con correo y contraseña |
 | P2 | Mis empresas del mes | Médico | Qué le falta: sin empezar, borrador (45 de 71), enviada o devuelta |
 | P3 | **Llenado mensual** | Médico | La pantalla principal |
-| P4 | Tablero del mes | Supervisor | Qué empresas faltan y quién está atrasado |
-| P5 | Consolidado | Supervisor | Columna por médico, total, avisos, y botones para devolver o cerrar |
+| P4 | Tablero del mes | Supervisor y administrador | Qué empresas faltan y quién está atrasado |
+| P5 | Consolidado | Supervisor y administrador | Columna por médico, total, avisos, y botones para devolver o cerrar |
 | P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
 | P7 | Empresas | Supervisor y administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
