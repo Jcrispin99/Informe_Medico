@@ -2,6 +2,30 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Etapas 4 y 5, backend del reporte mensual
+
+| Qué | Por qué |
+|---|---|
+| Un solo reporte por empresa y mes | Confirmado por el dueño del proyecto. La base tampoco deja crear dos |
+| El estado «en revisión», los totales y los porcentajes se calculan al mirar | Guardados aparte, algún día dirían algo distinto de lo que llenaron los médicos |
+| Un campo vacío no se guarda como fila | Así 0 y vacío no se pueden confundir |
+| El reporte copia la orden y el titular del mes | Un cambio posterior en la empresa no altera reportes viejos |
+| Abrir el mes se puede repetir y solo agrega lo que falta | Sirve igual si el servidor estuvo apagado, si entró un médico tarde o si dos lo abren a la vez |
+| El sistema revisa cada hora si falta abrir el mes que terminó | Esperar al día 1 a una hora fija falla si ese día el servidor está apagado |
+| Cada entrega tiene su propia `Version` | Dos médicos de la misma empresa guardan a la vez sin chocar; dos ventanas de la misma entrega, no |
+| Los valores se anotan en el historial desde la primera devolución | Antes de enviar es un borrador: anotar cada tecla taparía lo importante |
+| Al cambiar de titular, los datos de la empresa pasan al nuevo y debe revisarlos | Nadie responde por números que no miró, y no se vuelven a escribir |
+| `GET /api/entregas` sin mes muestra todo lo que falta enviar | Si devuelven una entrega de hace dos meses, el médico se entera |
+
+**Error encontrado y corregido**
+
+- Un guardado con el mismo indicador dos veces se aceptaba y valía uno de los dos. Ahora se rechaza.
+
+**Pendiente**
+
+- Vista anual y Excel (etapa 6). Hace falta el Excel que usan hoy.
+- El médico debe validar el catálogo (preguntas Q8 a Q18 del plan).
+
 ## 2026-12-18 · Etapa 3, backend de empresas y usuarios
 
 | Qué | Por qué |
@@ -22,7 +46,6 @@ Qué se hizo y por qué. Lo más nuevo, arriba.
 
 **Pendiente**
 
-- Historial de quién cambió qué (etapa 5).
 - Si un administrador repone una clave, las sesiones ya abiertas siguen hasta 8 horas. Para cortar el acceso de inmediato hay que desactivar la cuenta.
 
 ## 2026-12-18 · Etapa 2, backend base
@@ -48,4 +71,3 @@ Qué se hizo y por qué. Lo más nuevo, arriba.
 
 - Límite de intentos al entrar (etapa 7).
 - El médico debe validar el catálogo (preguntas Q8 a Q18 del plan).
-- Responder Q2 (sedes) antes de crear los reportes mensuales.

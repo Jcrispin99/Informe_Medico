@@ -1,6 +1,6 @@
 # InfMen: reporte mensual de salud ocupacional
 
-**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** backend de las etapas 2 y 3 listo
+**Versión:** 2 · **Fecha:** 2026-12-18 · **Estado:** backend de las etapas 2 a 5 listo
 
 Cada punto lleva una de estas marcas:
 
@@ -33,7 +33,7 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por empr
 
 | # | Tema | Decisión | Marca |
 |---|---|---|---|
-| D1 | Reporte | Uno por empresa y mes. No puede haber dos del mismo mes. | [C] |
+| D1 | Reporte | Uno por empresa y mes, aunque la empresa tenga varias sedes. No puede haber dos del mismo mes. | [C] |
 | D2 | Valores | Números enteros, de 0 en adelante. | [C] numéricos, [S] enteros |
 | D3 | Varios médicos | Cada médico llena **su propia entrega** y el sistema las suma. Reemplaza a la versión anterior, donde todos editaban el mismo reporte. | [S] |
 | D4 | Datos de toda la empresa | Los llena solo el **médico titular**, para no contarlos dos veces. | [S] |
@@ -276,18 +276,20 @@ Entrega de cada médico:   Borrador ──> Enviada ──> (Devuelta ──> En
 Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
 ```
 
-1. Al empezar el mes siguiente, el sistema abre el reporte de cada empresa activa y una entrega por médico asignado.
+1. Al empezar el mes siguiente, el sistema abre el reporte de cada empresa activa con orden de servicio, y una entrega por cada médico que estuvo asignado algún día del mes. El supervisor también puede abrir el mes, o uno anterior.
 2. Cada médico llena su entrega. Se guarda sola como borrador.
 3. El médico la envía y ya no puede cambiarla.
 4. Cuando todas están enviadas, el reporte pasa a **En revisión**.
-5. El supervisor mira el consolidado. Puede devolver una entrega con una observación, o cerrar.
+5. El supervisor mira el consolidado. Puede devolver una entrega con una observación, o cerrar. No puede cerrar si falta alguna entrega.
 6. Cerrado, el reporte no cambia. Si hay un error, el supervisor lo reabre con un motivo.
 
 **Casos especiales**
 
 - **Médico sin actividad en el mes:** usa «sin actividad» y envía en 0.
-- **Médico ausente:** el supervisor lo retira de ese reporte con un motivo. Si es el titular, primero nombra a otro para ese mes.
-- **Cambio de titular:** vale desde el mes siguiente. Los reportes anteriores conservan el suyo.
+- **Médico ausente:** el supervisor lo retira de ese reporte con un motivo y sus valores dejan de sumar. Si vuelve, se le devuelve la entrega y recupera lo que tenía. Si es el titular, primero se nombra a otro para ese mes.
+- **Cambio de titular en la orden:** vale para los meses que se abran después. Los reportes ya abiertos conservan el suyo.
+- **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de la empresa pasan al nuevo titular, que debe revisarlos y enviarlos.
+- **Empresa sin orden en el mes:** no se le abre reporte. Aparece en el tablero con ese motivo.
 
 **Permisos**
 
@@ -295,7 +297,8 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 |---|---|---|---|
 | Llenar y enviar su entrega | Solo en sus empresas | No | No |
 | Ver el consolidado | Solo de sus empresas | Todas | Todas |
-| Devolver, cerrar y reabrir | No | Sí | No |
+| Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | No |
+| Ver el historial | No | Sí | Sí |
 | Exportar a Excel | Solo de sus empresas | Todas | Todas |
 | Empresas, órdenes, usuarios y catálogo | No | No | Sí |
 
@@ -320,8 +323,9 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
 | **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
 | **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
-| **Valor** | Entrega, indicador, cantidad (puede estar vacía), detalle | Único por entrega e indicador |
-| **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita |
+| **Valor** | Entrega, indicador, cantidad, detalle | Único por entrega e indicador. Un campo vacío no se guarda: así no se confunde con 0 |
+| **Explicación** | Entrega, aviso, texto | Una por aviso. Sin ella no se envía lo que no cuadra |
+| **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita. Los valores se anotan desde la primera devolución, no durante el primer borrador |
 
 El consolidado **se calcula** a partir de las entregas y no se guarda aparte. Así nunca queda distinto de lo que pusieron los médicos.
 
@@ -390,9 +394,11 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
 *Lista cuando:* un médico completa y envía un mes real.
+*Avance (2026-12-18):* backend listo. Falta la parte de React.
 
 **Etapa 5. Revisión y cierre.** P4 y P5, devolución, reapertura e historial.
 *Lista cuando:* dos médicos envían, el supervisor devuelve una entrega, la recibe corregida y cierra.
+*Avance (2026-12-18):* backend listo y ese recorrido probado. Falta la parte de React.
 
 **Etapa 6. Año y Excel.** P6 y exportación con el formato de I1.
 *Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.
@@ -413,7 +419,6 @@ Si no hay respuesta, se usa el supuesto.
 | # | Pregunta | Supuesto | Qué cambia |
 |---|---|---|---|
 | Q1 | ¿Una empresa puede tener dos o más médicos en el mismo mes? | Sí | Si es no, P5 pierde las columnas por médico |
-| Q2 | ¿El reporte es por empresa o también por sede o unidad? | Solo por empresa | **Es la más cara de cambiar después** |
 | Q3 | ¿El supervisor puede reabrir un mes cerrado? | Sí, con motivo | Flujo y permisos |
 | Q4 | ¿Hay fecha límite para enviar? | Día 5 del mes siguiente, solo como aviso | P2 y P4 |
 | Q5 | ¿La empresa cliente entrará al sistema? | No, recibe el Excel | Un rol más |
@@ -463,7 +468,6 @@ Si no hay respuesta, se usa el supuesto.
 | El llenado resulta pesado y vuelven al Excel | Probar P3 con un médico en la etapa 1, antes de programar |
 | Se escriben datos de un trabajador en un detalle | Aviso junto al campo y revisión del supervisor. Los datos de salud son sensibles según la Ley 29733 |
 | Un número muy bajo permite reconocer a alguien (una empresa pequeña con 1 caso) | Acceso solo por empresa asignada |
-| Aparece tarde la necesidad de sedes | Responder Q2 antes de la etapa 2 |
 
 ---
 
