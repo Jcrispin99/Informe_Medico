@@ -2,6 +2,23 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Etapa 1, tres propuestas de diseño
+
+| Qué | Por qué |
+|---|---|
+| Tres propuestas en el mismo [lienzo](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw): A, paso a paso; B, planilla; C, formulario | El dueño del proyecto pidió otro diseño. Cambian la forma de trabajar, no solo los colores |
+| Cada una con dos pantallas: llenar el mes y revisar las empresas | Son las que más se usan y bastan para elegir |
+| El primer diseño sigue en su propia pestaña | Sirve para comparar |
+
+**Cómo se comprobó**
+
+- Un programa armó las seis pantallas en 70 situaciones y revisó textos vacíos, botones sin acción, campos sin nombre, tablas y contraste. No se miraron en un navegador.
+
+**Pendiente**
+
+- Elegir la propuesta y dibujar el resto de las pantallas con ella.
+- Si se elige la planilla: la API solo da el mes anterior y esa pantalla muestra cinco.
+
 ## 2026-12-18 · Etapa 1, pantallas, y servidor Windows
 
 | Qué | Por qué |

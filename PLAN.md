@@ -389,7 +389,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 1. Diseño.** Lienzo editable con P1 a P5, P7 y datos de ejemplo.
 *Lista cuando:* un médico recorre P3 y dice que es más cómodo que su Excel.
-*Avance (2026-12-18):* [lienzo listo](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw), por aprobar. Es privado de la cuenta del dueño del proyecto.
+*Avance (2026-12-18):* el primer diseño no convenció. Hay [tres propuestas](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw) por elegir: A, paso a paso; B, planilla; C, formulario. React empieza con la elegida. Es privado de la cuenta del dueño del proyecto.
 
 **Etapa 2. Base.** Repositorio, API, React, base de datos, ingreso con roles y carga del catálogo.
 *Lista cuando:* los tres roles entran y el catálogo muestra 71 indicadores: 41 M y 30 T.
