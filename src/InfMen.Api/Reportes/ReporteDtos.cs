@@ -43,7 +43,7 @@ public sealed record Tablero(string Mes, DateOnly Limite, IReadOnlyList<ReporteR
 /// <summary>Exámenes hechos en todas las empresas. Sin total, nadie llenó ese mes.</summary>
 public sealed record ExamenesDelMes(string Mes, long? Total);
 
-public sealed record EmpresaSinReporte(int Id, string RazonSocial, string Motivo);
+public sealed record EmpresaSinReporte(int Id, string RazonSocial, bool TieneOrden, string Motivo);
 
 public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
 

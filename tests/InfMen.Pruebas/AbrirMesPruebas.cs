@@ -53,11 +53,15 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
         var tablero = await Abrir();
         var (sinAbrir, _) = await Preparar();
 
-        Assert.Contains("orden de servicio", tablero.SinReporte.Single(e => e.Id == sinOrden).Motivo);
+        var faltaOrden = tablero.SinReporte.Single(e => e.Id == sinOrden);
+        Assert.False(faltaOrden.TieneOrden);
+        Assert.Contains("orden de servicio", faltaOrden.Motivo);
         Assert.DoesNotContain(tablero.SinReporte, e => e.Id == inactiva.Id);
         tablero = await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>();
         Assert.Equal((Pasado.ToString(), Pasado.Limite), (tablero.Mes, tablero.Limite));
-        Assert.Contains("abrir", tablero.SinReporte.Single(e => e.Id == sinAbrir).Motivo);
+        var faltaAbrir = tablero.SinReporte.Single(e => e.Id == sinAbrir);
+        Assert.True(faltaAbrir.TieneOrden);
+        Assert.Contains("abrir", faltaAbrir.Motivo);
         Assert.DoesNotContain(tablero.Reportes, r => r.Empresa.Id == sinAbrir);
     }
 

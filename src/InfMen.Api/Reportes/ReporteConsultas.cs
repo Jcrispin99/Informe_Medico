@@ -4,6 +4,7 @@ using InfMen.Api.Datos;
 using InfMen.Api.Empresas;
 using InfMen.Dominio.Catalogo;
 using InfMen.Dominio.Comun;
+using InfMen.Dominio.Empresas;
 using InfMen.Dominio.Reportes;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,8 +50,7 @@ public static class ReporteConsultas
         return new Tablero(
             mes.ToString(), mes.Limite,
             [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.Estado, Avances(r, catalogo, e => llenos[e.Id])))],
-            [.. sinReporte.Select(e => new EmpresaSinReporte(
-                e.Id, e.RazonSocial, e.OrdenDe(mes) is null ? "No tiene orden de servicio en ese mes." : "Falta abrir el mes."))]);
+            [.. sinReporte.Select(e => SinReporte(e, tieneOrden: e.OrdenDe(mes) is not null))]);
     }
 
     /// <summary>Los últimos meses hasta el que se pide, del más antiguo al más nuevo.</summary>
@@ -103,6 +103,9 @@ public static class ReporteConsultas
     }
 
     public static EmpresaBreve Empresa(Reporte reporte) => new(reporte.EmpresaId, reporte.Empresa.RazonSocial);
+
+    private static EmpresaSinReporte SinReporte(Empresa empresa, bool tieneOrden) =>
+        new(empresa.Id, empresa.RazonSocial, tieneOrden, tieneOrden ? "Falta abrir el mes." : "No tiene orden de servicio en ese mes.");
 
     private static List<Avance> Avances(Reporte reporte, CatalogoVigente catalogo, Func<Entrega, int> llenos) =>
         [.. reporte.Entregas
