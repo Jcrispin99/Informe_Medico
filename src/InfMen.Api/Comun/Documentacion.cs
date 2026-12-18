@@ -1,7 +1,9 @@
 using System.Text.Json;
 using InfMen.Api.Empresas;
+using InfMen.Api.Reportes;
 using InfMen.Api.Sesion;
 using InfMen.Api.Usuarios;
+using InfMen.Dominio.Reportes;
 using InfMen.Dominio.Usuarios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Json;
@@ -23,8 +25,14 @@ public static class Documentacion
         2. Copia el valor de `token` de la respuesta.
         3. Pégalo arriba, en **Authentication › Bearer Token**. Queda guardado en este navegador y dura 8 horas.
 
-        Los ejemplos ya vienen llenos. Orden sugerido: crea un médico, crea una empresa, asígnale el médico
-        y después agrega la orden de servicio. Cambia `medicoId` y `titularId` por el `id` que te salió al crear el médico.
+        Los ejemplos ya vienen llenos; solo cambia los `id` por los que te salieron. Orden sugerido:
+
+        - **Administrador:** crea un médico y un supervisor, crea una empresa, asígnale el médico y agrega la orden de servicio.
+        - **Supervisor:** abre el mes.
+        - **Médico:** busca su entrega, guarda valores, pone 0 en lo que no tuvo y envía.
+        - **Supervisor:** mira el reporte sumado, devuelve o cierra.
+
+        Para cambiar de persona, repite los pasos 1 a 3 con su correo.
         """;
 
     private static readonly Dictionary<Type, object> Ejemplos = new object[]
@@ -36,7 +44,13 @@ public static class Documentacion
         new ClaveNueva("otra-clave-inicial"),
         new EmpresaDatos("20123456786", "Minera Ejemplo S.A.C.", "Minera Ejemplo", "Av. Principal 123, Lima", "contacto@ejemplo.pe", "01 555 0000", "Rosa Díaz", true),
         new AsignacionDatos(2, new DateOnly(2026, 1, 1), null),
-        new OrdenDatos("OS-2026-001", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), 2)
+        new OrdenDatos("OS-2026-001", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), 2),
+        new AbrirDatos("2026-11"),
+        new ValoresDatos([new ValorNuevo("1.1.1", 10, null), new ValorNuevo("0.2", 200, null), new ValorNuevo("5.10", 1, "Manejo defensivo")]),
+        new SinActividadDatos(9),
+        new EnviarDatos(new Dictionary<string, string?> { ["A1"] = "Se programó a trabajadores cesados el mes anterior" }),
+        new MotivoDatos("Revisa la cantidad de aptos"),
+        new TitularDatos(2, "El titular está de vacaciones")
     }.ToDictionary(e => e.GetType());
 
     public static void AddDocumentacion(this IServiceCollection servicios) => servicios.AddOpenApi(opciones =>

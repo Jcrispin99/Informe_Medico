@@ -3,6 +3,7 @@ using InfMen.Api.Catalogo;
 using InfMen.Api.Comun;
 using InfMen.Api.Datos;
 using InfMen.Api.Empresas;
+using InfMen.Api.Reportes;
 using InfMen.Api.Sesion;
 using InfMen.Api.Usuarios;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true)
 builder.Services.AddExceptionHandler<ManejadorDeErrores>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<Calendario>();
+builder.Services.AddHostedService<AperturaAutomatica>();
 builder.Services.AddDocumentacion();
 
 var app = builder.Build();
@@ -42,5 +44,7 @@ app.MapSesion();
 app.MapCatalogo();
 app.MapEmpresas();
 app.MapUsuarios();
+app.MapEntregas();
+app.MapReportes();
 
 app.Run();

@@ -1,5 +1,7 @@
 using InfMen.Dominio.Catalogo;
+using InfMen.Dominio.Comun;
 using InfMen.Dominio.Empresas;
+using InfMen.Dominio.Reportes;
 using InfMen.Dominio.Usuarios;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +12,7 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
     public DbSet<Seccion> Secciones => Set<Seccion>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
+    public DbSet<Reporte> Reportes => Set<Reporte>();
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
@@ -78,6 +81,56 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
         {
             a.ToTable("Asignaciones");
             a.HasOne(x => x.Medico).WithMany().HasForeignKey(x => x.MedicoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelo.Entity<Reporte>(r =>
+        {
+            r.Property(x => x.Mes).HasConversion(m => m.ToString(), t => Mes.Crear(t)).HasMaxLength(Mes.Largo);
+            r.HasIndex(x => new { x.EmpresaId, x.Mes }).IsUnique();
+            r.HasIndex(x => x.Mes);
+            r.Property(x => x.OrdenNumero).HasMaxLength(OrdenServicio.LargoNumero);
+            r.Property(x => x.Version).IsConcurrencyToken();
+            r.HasOne(x => x.Empresa).WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<Usuario>().WithMany().HasForeignKey(x => x.TitularId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne(x => x.CerradoPor).WithMany().HasForeignKey(x => x.CerradoPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelo.Entity<Entrega>(e =>
+        {
+            e.ToTable("Entregas");
+            e.HasIndex(x => new { x.ReporteId, x.MedicoId }).IsUnique();
+            e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Observacion).HasMaxLength(Movimiento.LargoMotivo);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne(x => x.Medico).WithMany().HasForeignKey(x => x.MedicoId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelo.Entity<Valor>(v =>
+        {
+            v.ToTable("Valores");
+            v.HasKey(x => new { x.EntregaId, x.IndicadorId });
+            v.Property(x => x.Detalle).HasMaxLength(Valor.LargoDetalle);
+            v.HasOne<Indicador>().WithMany().HasForeignKey(x => x.IndicadorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelo.Entity<Explicacion>(e =>
+        {
+            e.ToTable("Explicaciones");
+            e.HasKey(x => new { x.EntregaId, x.Regla });
+            e.Property(x => x.Regla).HasMaxLength(5);
+            e.Property(x => x.Texto).HasMaxLength(Explicacion.LargoTexto);
+        });
+
+        modelo.Entity<Movimiento>(m =>
+        {
+            m.ToTable("Movimientos");
+            m.Property(x => x.Accion).HasConversion<string>().HasMaxLength(20);
+            m.Property(x => x.Codigo).HasMaxLength(10);
+            m.Property(x => x.Antes).HasMaxLength(Movimiento.LargoValor);
+            m.Property(x => x.Despues).HasMaxLength(Movimiento.LargoValor);
+            m.Property(x => x.Motivo).HasMaxLength(Movimiento.LargoMotivo);
+            m.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            m.HasOne(x => x.Medico).WithMany().HasForeignKey(x => x.MedicoId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

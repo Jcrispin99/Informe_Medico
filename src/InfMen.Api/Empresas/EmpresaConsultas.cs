@@ -2,7 +2,6 @@ using System.Security.Claims;
 using InfMen.Api.Comun;
 using InfMen.Api.Datos;
 using InfMen.Dominio.Empresas;
-using InfMen.Dominio.Usuarios;
 using Microsoft.EntityFrameworkCore;
 
 namespace InfMen.Api.Empresas;
@@ -12,7 +11,7 @@ public static class EmpresaConsultas
     /// <summary>Las empresas que puede ver esta persona. El médico, solo las que tiene asignadas hoy.</summary>
     public static IQueryable<Empresa> VisiblesPara(this DbSet<Empresa> empresas, ClaimsPrincipal yo, DateOnly hoy)
     {
-        if (yo.IsInRole(nameof(Rol.Administrador)) || yo.IsInRole(nameof(Rol.Supervisor))) return empresas;
+        if (yo.VeTodo()) return empresas;
 
         var id = yo.Id();
         return empresas.Where(e => e.Asignaciones.Any(a => a.MedicoId == id && a.Desde <= hoy && (a.Hasta == null || a.Hasta >= hoy)));

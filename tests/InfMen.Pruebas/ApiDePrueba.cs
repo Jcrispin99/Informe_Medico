@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using InfMen.Api.Datos;
+using InfMen.Api.Reportes;
 using InfMen.Api.Sesion;
 using InfMen.Dominio.Usuarios;
 using Microsoft.AspNetCore.Hosting;
@@ -32,6 +33,8 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
             servicios.RemoveAll<IDbContextOptionsConfiguration<InfMenDb>>();
             servicios.RemoveAll<DbContextOptions<InfMenDb>>();
             servicios.AddDbContext<InfMenDb>(o => o.UseSqlite(_conexion));
+            // Cada prueba abre el mes cuando le toca.
+            servicios.Remove(servicios.Single(s => s.ImplementationType == typeof(AperturaAutomatica)));
         });
     }
 
@@ -69,10 +72,10 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         return (await CrearUsuario(correo, rol), await ClienteDe(correo));
     }
 
-    public async Task<HttpClient> ClienteDe(string correo)
+    public async Task<HttpClient> ClienteDe(string correo, string clave = Clave)
     {
         var cliente = CreateClient();
-        var respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { correo, clave = Clave });
+        var respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { correo, clave });
         respuesta.EnsureSuccessStatusCode();
         var sesion = await respuesta.Content.ReadFromJsonAsync<SesionIniciada>(Json.Opciones);
         cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sesion!.Token);

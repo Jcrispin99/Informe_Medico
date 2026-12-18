@@ -239,6 +239,187 @@ namespace InfMen.Api.Datos.Migraciones
                     b.ToTable("OrdenesServicio", (string)null);
                 });
 
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Entrega", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("EnviadaEl")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("MedicoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ReporteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicoId");
+
+                    b.HasIndex("ReporteId", "MedicoId")
+                        .IsUnique();
+
+                    b.ToTable("Entregas", (string)null);
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Explicacion", b =>
+                {
+                    b.Property<int>("EntregaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Regla")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("EntregaId", "Regla");
+
+                    b.ToTable("Explicaciones", (string)null);
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Movimiento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Antes")
+                        .HasMaxLength(520)
+                        .HasColumnType("nvarchar(520)");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTimeOffset>("Cuando")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Despues")
+                        .HasMaxLength(520)
+                        .HasColumnType("nvarchar(520)");
+
+                    b.Property<int?>("MedicoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ReporteId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicoId");
+
+                    b.HasIndex("ReporteId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("Movimientos", (string)null);
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Reporte", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("CerradoEl")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CerradoPorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Mes")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<string>("OrdenNumero")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("TitularId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CerradoPorId");
+
+                    b.HasIndex("Mes");
+
+                    b.HasIndex("TitularId");
+
+                    b.HasIndex("EmpresaId", "Mes")
+                        .IsUnique();
+
+                    b.ToTable("Reportes");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Valor", b =>
+                {
+                    b.Property<int>("EntregaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IndicadorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("EntregaId", "IndicadorId");
+
+                    b.HasIndex("IndicadorId");
+
+                    b.ToTable("Valores", (string)null);
+                });
+
             modelBuilder.Entity("InfMen.Dominio.Usuarios.Usuario", b =>
                 {
                     b.Property<int>("Id")
@@ -334,6 +515,94 @@ namespace InfMen.Api.Datos.Migraciones
                     b.Navigation("Titular");
                 });
 
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Entrega", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Usuarios.Usuario", "Medico")
+                        .WithMany()
+                        .HasForeignKey("MedicoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InfMen.Dominio.Reportes.Reporte", null)
+                        .WithMany("Entregas")
+                        .HasForeignKey("ReporteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Medico");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Explicacion", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Reportes.Entrega", null)
+                        .WithMany("Explicaciones")
+                        .HasForeignKey("EntregaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Movimiento", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Usuarios.Usuario", "Medico")
+                        .WithMany()
+                        .HasForeignKey("MedicoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InfMen.Dominio.Reportes.Reporte", null)
+                        .WithMany("Movimientos")
+                        .HasForeignKey("ReporteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InfMen.Dominio.Usuarios.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Medico");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Reporte", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Usuarios.Usuario", "CerradoPor")
+                        .WithMany()
+                        .HasForeignKey("CerradoPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InfMen.Dominio.Empresas.Empresa", "Empresa")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InfMen.Dominio.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("TitularId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CerradoPor");
+
+                    b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Valor", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Reportes.Entrega", null)
+                        .WithMany("Valores")
+                        .HasForeignKey("EntregaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InfMen.Dominio.Catalogo.Indicador", null)
+                        .WithMany()
+                        .HasForeignKey("IndicadorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("InfMen.Dominio.Catalogo.Seccion", b =>
                 {
                     b.Navigation("Indicadores");
@@ -346,6 +615,20 @@ namespace InfMen.Api.Datos.Migraciones
                     b.Navigation("Logo");
 
                     b.Navigation("Ordenes");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Entrega", b =>
+                {
+                    b.Navigation("Explicaciones");
+
+                    b.Navigation("Valores");
+                });
+
+            modelBuilder.Entity("InfMen.Dominio.Reportes.Reporte", b =>
+                {
+                    b.Navigation("Entregas");
+
+                    b.Navigation("Movimientos");
                 });
 #pragma warning restore 612, 618
         }

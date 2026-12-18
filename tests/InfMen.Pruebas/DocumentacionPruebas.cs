@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using InfMen.Dominio.Usuarios;
 using Microsoft.AspNetCore.Hosting;
 
 namespace InfMen.Pruebas;
@@ -44,5 +45,19 @@ public sealed class DocumentacionPruebas(ApiDePrueba api) : IClassFixture<ApiDeP
         var empresa = $"/api/empresas/{(await (await Probar("/api/empresas", "EmpresaDatos")).Leer<JsonNode>())["id"]}";
         await (await Probar($"{empresa}/medicos", "AsignacionDatos")).Leer<JsonNode>();
         await (await Probar($"{empresa}/ordenes", "OrdenDatos")).Leer<JsonNode>();
+
+        // El médico del ejemplo llena y envía noviembre de 2026; el supervisor abre, devuelve y cierra.
+        var supervisor = (await api.Entrar(Rol.Supervisor)).Cliente;
+        var ana = await api.ClienteDe("ana.ruiz@ejemplo.pe", "clave-inicial-larga");
+        Task<HttpResponseMessage> Con(HttpClient quien, string ruta, string esquema) => quien.PostAsync(ruta, JsonContent.Create(esquemas[esquema]!["examples"]![0]));
+        var tablero = await (await Con(supervisor, "/api/reportes/abrir", "AbrirDatos")).Leer<JsonNode>();
+        var reporte = tablero["reportes"]![0]!;
+        var entrega = $"/api/entregas/{reporte["entregas"]![0]!["id"]}";
+        await (await ana.PutAsync($"{entrega}/valores", JsonContent.Create(esquemas["ValoresDatos"]!["examples"]![0]))).Leer<JsonNode>();
+        await (await Con(ana, $"{entrega}/sin-actividad", "SinActividadDatos")).Leer<JsonNode>();
+        await (await ana.PostAsJsonAsync($"{entrega}/sin-actividad", new { })).Leer<JsonNode>();
+        await (await Con(ana, $"{entrega}/enviar", "EnviarDatos")).Leer<JsonNode>();
+        await (await supervisor.PostAsync($"/api/reportes/{reporte["id"]}/cerrar", null)).Leer<JsonNode>();
+        await (await Con(supervisor, $"/api/reportes/{reporte["id"]}/reabrir", "MotivoDatos")).Leer<JsonNode>();
     }
 }
