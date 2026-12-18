@@ -2,6 +2,42 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Pantallas en React, estilo Lámpara
+
+El dueño del proyecto eligió el estilo E. Con él quedan hechas las pantallas P1 a P5: ingreso, mis empresas, llenado, tablero y reporte sumado.
+
+| Qué | Por qué |
+|---|---|
+| React, TypeScript y Vite, sin más librerías en la página | Son cinco pantallas. Menos que actualizar y que vigilar |
+| La API entrega las pantallas desde `wwwroot` | Un solo sitio en IIS, una sola carpeta que copiar y ningún permiso entre dominios |
+| `dotnet publish` arma también las pantallas | No hay un segundo paso que olvidar. El servidor no necesita Node |
+| El guardado manda un pedido a la vez, 1,5 s después de escribir o al salir del campo | Dos a la vez chocarían entre sí. Cada cambio de una entrega devuelta queda en el historial, así que no se guarda letra por letra |
+| Un número mal escrito se queda a la vista y no se guarda | Quitar lo que no es dígito convertía «1.5» en 15 |
+| La sesión se guarda solo en la pestaña | En una computadora compartida, cerrarla termina la sesión |
+| Las letras se sirven desde el propio sitio | No depende de internet ni le avisa a nadie quién entra |
+| Una demostración con datos inventados, sin SQL Server | Para ver las pantallas con un comando |
+| La API dice qué indicadores revisar, cuántos exámenes hubo por mes y si falta la orden | El diseño lo muestra y la API no lo daba |
+
+**Errores encontrados y corregidos**
+
+- Los avisos y el historial hablaban en códigos, como «Revisa 1.3.2», que la pantalla no muestra. Ahora dicen el nombre del indicador.
+- Recién instalado, el inicio decía «No queda nada por revisar». Ahora dice que todavía no hay empresas.
+- En el anillo, las letras de los tramos a medio llenar casi no se leían: ahora cambian de color justo donde hay luz.
+
+**Cómo se comprobó**
+
+- 217 pruebas de la API y 126 de las pantallas. Cubren el 99 % de las líneas de las pantallas.
+- Mutaciones de las reglas de las pantallas: 440 en la primera medida, 41 sin detectar. Tras agregar pruebas quedan 9 de 395, que no cambian lo que se ve. En la API, las 91 de los avisos, del gráfico y de la entrega de las pantallas se detectan todas.
+- En un navegador, con datos inventados: un médico llena, explica y envía; el supervisor devuelve; el médico corrige; el supervisor cierra.
+- 35 vistas a 390, 1000, 1440 y 1920 px, medidas sin textos cortados, botones menores de 44 px ni bajo contraste. No se hicieron capturas: el aspecto lo juzga quien lo mire.
+- Publicación para Windows desde una copia limpia. La misma versión, en modo producción en una Mac, entrega las pantallas. No se ha probado en un Windows real.
+
+**Pendiente**
+
+- Pantallas de administración (P7 y P8): empresas, órdenes, asignaciones, usuarios y catálogo. Mientras tanto se usa Scalar.
+- Que un médico recorra el llenado y diga si es más cómodo que su Excel.
+- Tres componentes (`Campo`, `Hoja` y `Revision`) tienen entre 11 y 13 ramas, sobre la meta de 10. Están cubiertos por pruebas.
+
 ## 2026-12-18 · Etapa 1, cuatro estilos nuevos
 
 Las propuestas A, B y C no gustaron: eran texto sobre bloques planos. Se rehicieron partiendo de una imagen fuerte por estilo.

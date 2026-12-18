@@ -389,23 +389,23 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 
 **Etapa 1. Diseño.** Lienzo editable con P1 a P5, P7 y datos de ejemplo.
 *Lista cuando:* un médico recorre P3 y dice que es más cómodo que su Excel.
-*Avance (2026-12-18):* el primer diseño y las propuestas A, B y C no convencieron. Hay [cuatro estilos nuevos](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw) por elegir: D, Paisaje; E, Lámpara; F, Mosaico; G, Ejecutivo. Cada uno tiene el inicio del supervisor y el llenado del médico. React empieza con el elegido. Es privado de la cuenta del dueño del proyecto.
+*Avance (2026-12-18):* elegido el estilo E, Lámpara, entre los del [lienzo](https://claude.ai/artifact/CbHbjFUjDGUAEnv2ybz3rw), que es privado de la cuenta del dueño del proyecto. Ya está en React. Falta que un médico lo recorra.
 
 **Etapa 2. Base.** Repositorio, API, React, base de datos, ingreso con roles y carga del catálogo.
 *Lista cuando:* los tres roles entran y el catálogo muestra 71 indicadores: 41 M y 30 T.
-*Avance (2026-12-18):* backend listo. Falta la parte de React.
+*Avance (2026-12-18):* lista.
 
 **Etapa 3. Empresas.** P7, órdenes, asignaciones y usuarios.
 *Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.
-*Avance (2026-12-18):* backend listo. Falta la parte de React y cargar los datos reales.
+*Avance (2026-12-18):* backend listo. Faltan sus pantallas, P7 y P8, y cargar los datos reales. Mientras tanto se usa Scalar.
 
 **Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
 *Lista cuando:* un médico completa y envía un mes real.
-*Avance (2026-12-18):* backend listo. Falta la parte de React.
+*Avance (2026-12-18):* lista para usarse, recorrida con datos inventados. Falta el mes real.
 
 **Etapa 5. Revisión y cierre.** P4 y P5, devolución, reapertura e historial.
 *Lista cuando:* dos médicos envían, el supervisor devuelve una entrega, la recibe corregida y cierra.
-*Avance (2026-12-18):* backend listo y ese recorrido probado. Falta la parte de React.
+*Avance (2026-12-18):* lista, en la API y en las pantallas.
 
 **Etapa 6. Año y Excel (en pausa).** P6 y exportación con el formato de I1.
 *Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.

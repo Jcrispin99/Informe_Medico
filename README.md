@@ -2,16 +2,35 @@
 
 Reporte mensual de salud ocupacional por empresa. El plan completo está en [PLAN.md](PLAN.md) y lo hecho, en [BITACORA.md](BITACORA.md).
 
+## Verlo funcionando
+
+Con datos inventados, sin SQL Server ni Docker. Al cerrar con Ctrl+C se borra todo:
+
+```bash
+npm --prefix src/InfMen.Web ci            # una vez
+npm --prefix src/InfMen.Web run build     # cada vez que cambien las pantallas
+dotnet run --project herramientas/InfMen.Demo
+```
+
+Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
+
+| Entra como | Correo | Qué puedes probar |
+|---|---|---|
+| Médica | `ana@infmen.test` | Llenar un mes a medias, explicar un número que no cuadra y enviarlo |
+| Supervisora | `carla@infmen.test` | Ver cómo va cada empresa, devolver una entrega y cerrar un reporte |
+| Administrador | `admin@infmen.test` | Ver el tablero y los reportes. Sus pantallas propias faltan: empresas y usuarios se cargan con Scalar |
+
 ## Estructura
 
 | Carpeta | Qué tiene |
 |---|---|
 | `src/InfMen.Dominio` | Reglas y datos del negocio. No sabe de web ni de base de datos |
-| `src/InfMen.Api` | API REST, sesión y SQL Server |
+| `src/InfMen.Api` | API REST, sesión y SQL Server. También entrega las pantallas |
+| `src/InfMen.Web` | Las pantallas, en React |
 | `tests/InfMen.Pruebas` | Pruebas. Usan SQLite en memoria, no necesitan nada instalado |
-| `herramientas` | Opcional: prueba completa contra un SQL Server temporal |
+| `herramientas` | La demostración con datos inventados y, opcional, la prueba completa contra un SQL Server temporal |
 
-Necesitas el SDK de .NET 10 y un SQL Server. El sistema no usa Docker.
+Necesitas el SDK de .NET 10, Node 22.12 o más nuevo y un SQL Server. El servidor no necesita Node. El sistema no usa Docker.
 
 ## Primera vez, con tu SQL Server
 
@@ -54,10 +73,13 @@ Los ejemplos ya vienen llenos. El RUC se valida con su dígito final, así que u
 
 ```bash
 dotnet run --project src/InfMen.Api      # API y documentación en http://localhost:5080/scalar
-dotnet test                              # pruebas
+npm --prefix src/InfMen.Web run dev      # pantallas en http://localhost:5190; usa la API de arriba, en otra terminal
+dotnet test                              # pruebas de la API
+npm --prefix src/InfMen.Web test         # pruebas de las pantallas
 herramientas/probar-con-sqlserver.sh     # opcional, con Docker: prueba completa con SQL Server
 dotnet tool restore                      # una vez, para las pruebas de mutación
 dotnet stryker -m '**/Usuarios/*.cs'     # mutación de una parte; los reportes tardan unos 15 minutos
+npm --prefix src/InfMen.Web run mutacion # mutación de las reglas de las pantallas
 ```
 
 Si cambias las entidades, genera la migración:
@@ -93,7 +115,7 @@ No usa Docker: IIS recibe los pedidos y SQL Server guarda los datos. Sirve Windo
 dotnet publish src/InfMen.Api -c Release -r win-x64 --self-contained false -o publish
 ```
 
-Copia lo que quedó en `publish` a `C:\InfMen`.
+Arma también las pantallas, así que tu computadora necesita Node e internet. Copia lo que quedó en `publish` a `C:\InfMen`.
 
 **3. Configurar.** Crea `C:\InfMen\appsettings.Production.json`. Publicar otra vez no lo pisa y git lo ignora.
 
@@ -128,7 +150,7 @@ ALTER ROLE db_datareader ADD MEMBER [IIS APPPOOL\InfMen];
 ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 ```
 
-**5. Comprobar.** Abre `https://TU_SITIO/api/catalogo`. Un error 401 es lo correcto: la API responde y pide sesión. Scalar no aparece en el servidor, a propósito.
+**5. Comprobar.** Abre `https://TU_SITIO/`, entra con el administrador que configuraste y verás el tablero vacío. Scalar no aparece en el servidor, a propósito.
 
 **Para actualizar:** detén el sitio y su grupo de aplicaciones en IIS, copia la nueva publicación, repite `preparar-bd` y vuelve a iniciarlos.
 
@@ -151,6 +173,7 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 | `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas |
 | `POST /api/entregas/{id}/enviar` | Enviar. Si algo no cuadra, pide una explicación por aviso | Médico, solo las suyas |
 | `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada empresa. Sin `mes`, el último que terminó | Supervisor y administrador |
+| `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
 | `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico, los calculados y los avisos | El médico, solo de sus empresas |
 | `GET /api/reportes/{id}/historial` | Quién hizo qué, cuándo y por qué | Supervisor y administrador |
 | `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor |
