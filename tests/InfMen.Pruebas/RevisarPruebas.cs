@@ -194,27 +194,45 @@ public sealed class RevisarPruebas(ApiDePrueba api) : CicloDelMes(api)
     // --- Permisos
 
     [Fact]
-    public async Task Cada_rol_hace_solo_lo_suyo()
+    public async Task El_administrador_puede_todo_lo_que_puede_el_supervisor()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        async Task<T> Pedir<T>(string ruta, object datos) => await (await Admin.PostAsJsonAsync($"/api/reportes/{ruta}", datos)).Leer<T>();
+
+        var reporte = (await Pedir<Tablero>("abrir", new AbrirDatos(Pasado.ToString()))).Reportes.Single(r => r.Empresa.Id == empresa).Id;
+        await (await Admin.PutAsJsonAsync($"/api/reportes/{reporte}/titular", new TitularDatos(medicos[1].Id, "Ana renunció"))).Leer<ReporteDetalle>();
+        await Pedir<ReporteDetalle>($"{reporte}/entregas/{(await MiEntrega(medicos[0])).Id}/retirar", new MotivoDatos("Ya no está"));
+        var entrega = (await Entregar(medicos[1])).Id;
+        await Pedir<ReporteDetalle>($"{reporte}/entregas/{entrega}/devolver", new MotivoDatos("Revisa los aptos"));
+        await (await Enviar(medicos[1], entrega)).Leer<EntregaDetalle>();
+        Assert.Equal(EstadoReporte.Cerrado, (await Pedir<ReporteDetalle>($"{reporte}/cerrar", new { })).Estado);
+        Assert.Equal(EstadoReporte.EnRevision, (await Pedir<ReporteDetalle>($"{reporte}/reabrir", new MotivoDatos("Faltaba un caso"))).Estado);
+
+        // Queda a su nombre: se sabe que decidió administración.
+        Assert.Equal(
+            [Accion.Abierto, Accion.TitularCambiado, Accion.Retirada, Accion.Devuelta, Accion.Cerrado, Accion.Reabierto],
+            (await Historial(reporte)).Where(m => m.Quien == ApiDePrueba.Admin.Nombre).Select(m => m.Accion));
+    }
+
+    [Fact]
+    public async Task El_medico_no_decide_ni_ve_lo_de_otros()
     {
         var (empresa, medicos) = await Preparar();
         var reporte = (await AbrirPara(empresa)).Id;
         var ajeno = (await Api.Entrar(Rol.Medico)).Cliente;
         var entrega = (await MiEntrega(medicos[0])).Id;
 
-        foreach (var cliente in new[] { medicos[0].Cliente, Admin })
-        {
-            await cliente.PostAsJsonAsync("/api/reportes/abrir", new AbrirDatos(Pasado.ToString())).Rechaza(HttpStatusCode.Forbidden);
-            await cliente.PostAsync($"/api/reportes/{reporte}/cerrar", null).Rechaza(HttpStatusCode.Forbidden);
-            await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/reabrir", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
-            await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/entregas/{entrega}/devolver", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
-            await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/entregas/{entrega}/retirar", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
-            await cliente.PutAsJsonAsync($"/api/reportes/{reporte}/titular", new TitularDatos(1, "x")).Rechaza(HttpStatusCode.Forbidden);
-        }
-
-        await medicos[0].Cliente.GetAsync("/api/reportes").Rechaza(HttpStatusCode.Forbidden);
-        await medicos[0].Cliente.GetAsync($"/api/reportes/{reporte}/historial").Rechaza(HttpStatusCode.Forbidden);
+        var cliente = medicos[0].Cliente;
+        await cliente.PostAsJsonAsync("/api/reportes/abrir", new AbrirDatos(Pasado.ToString())).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.PostAsync($"/api/reportes/{reporte}/cerrar", null).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/reabrir", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/entregas/{entrega}/devolver", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.PostAsJsonAsync($"/api/reportes/{reporte}/entregas/{entrega}/retirar", new MotivoDatos("x")).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.PutAsJsonAsync($"/api/reportes/{reporte}/titular", new TitularDatos(1, "x")).Rechaza(HttpStatusCode.Forbidden);
+        await cliente.GetAsync("/api/reportes").Rechaza(HttpStatusCode.Forbidden);
+        await cliente.GetAsync($"/api/reportes/{reporte}/historial").Rechaza(HttpStatusCode.Forbidden);
         Assert.Equal(HttpStatusCode.OK, (await Admin.GetAsync("/api/reportes")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await medicos[0].Cliente.GetAsync($"/api/reportes/{reporte}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync($"/api/reportes/{reporte}")).StatusCode);
         await ajeno.GetAsync($"/api/reportes/{reporte}").Rechaza(HttpStatusCode.NotFound);
     }
 

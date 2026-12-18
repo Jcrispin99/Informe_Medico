@@ -16,28 +16,28 @@ public static class ReporteEndpoints
         var reportes = rutas.MapGroup("/api/reportes").WithTags("Reportes del mes");
         reportes.MapGet("", (string? mes, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
                 db.TableroAsync(mes is null ? calendario.MesPorReportar : Mes.Crear(mes), cancelacion))
-            .RequireAuthorization(Permisos.VerTodo).WithSummary("Tablero del mes: cómo va cada empresa. Sin mes, el último que terminó");
+            .RequireAuthorization(Permisos.Supervisar).WithSummary("Tablero del mes: cómo va cada empresa. Sin mes, el último que terminó");
         reportes.MapGet("examenes", (string? hasta, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
                 db.ExamenesPorMesAsync(hasta is null ? calendario.MesPorReportar : Mes.Crear(hasta), cancelacion))
-            .RequireAuthorization(Permisos.VerTodo).WithSummary("Exámenes hechos en los últimos seis meses, en todas las empresas");
+            .RequireAuthorization(Permisos.Supervisar).WithSummary("Exámenes hechos en los últimos seis meses, en todas las empresas");
         reportes.MapGet("{id:int}", VerAsync).WithSummary("El reporte sumado, con lo que puso cada médico");
-        reportes.MapGet("{id:int}/historial", HistorialAsync).RequireAuthorization(Permisos.VerTodo).WithSummary("Quién hizo qué, cuándo y por qué");
+        reportes.MapGet("{id:int}/historial", HistorialAsync).RequireAuthorization(Permisos.Supervisar).WithSummary("Quién hizo qué, cuándo y por qué");
 
-        var supervisor = rutas.MapGroup("/api/reportes").WithTags("Reportes del mes").RequireAuthorization(Permisos.SoloSupervisor);
-        supervisor.MapPost("abrir", AbrirAsync).WithSummary("Abrir un mes. Se puede repetir: solo agrega lo que falta");
-        supervisor.MapPost("{id:int}/entregas/{entregaId:int}/devolver", (int entregaId, MotivoDatos datos, [AsParameters] Pedido pedido) =>
+        var decidir = rutas.MapGroup("/api/reportes").WithTags("Reportes del mes").RequireAuthorization(Permisos.Supervisar);
+        decidir.MapPost("abrir", AbrirAsync).WithSummary("Abrir un mes. Se puede repetir: solo agrega lo que falta");
+        decidir.MapPost("{id:int}/entregas/{entregaId:int}/devolver", (int entregaId, MotivoDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarEntregaAsync(pedido, entregaId, (reporte, entrega, autor) => reporte.Devolver(entrega, datos.Motivo, autor)))
             .WithSummary("Devolver una entrega para que el médico la corrija");
-        supervisor.MapPost("{id:int}/entregas/{entregaId:int}/retirar", (int entregaId, MotivoDatos datos, [AsParameters] Pedido pedido) =>
+        decidir.MapPost("{id:int}/entregas/{entregaId:int}/retirar", (int entregaId, MotivoDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarEntregaAsync(pedido, entregaId, (reporte, entrega, autor) => reporte.Retirar(entrega, datos.Motivo, autor)))
             .WithSummary("Retirar la entrega de un médico ausente. Para volver a incluirla, devuélvela");
-        supervisor.MapPut("{id:int}/titular", (TitularDatos datos, [AsParameters] Pedido pedido) =>
+        decidir.MapPut("{id:int}/titular", (TitularDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (reporte, catalogo, autor) => { reporte.CambiarTitular(datos.MedicoId ?? 0, datos.Motivo, catalogo, autor); return true; }))
             .WithSummary("Cambiar el titular solo en este mes");
-        supervisor.MapPost("{id:int}/cerrar", ([AsParameters] Pedido pedido) =>
+        decidir.MapPost("{id:int}/cerrar", ([AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (reporte, _, autor) => { reporte.Cerrar(autor); return true; }))
             .WithSummary("Cerrar el reporte");
-        supervisor.MapPost("{id:int}/reabrir", (MotivoDatos datos, [AsParameters] Pedido pedido) =>
+        decidir.MapPost("{id:int}/reabrir", (MotivoDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (reporte, _, autor) => { reporte.Reabrir(datos.Motivo, autor); return true; }))
             .WithSummary("Reabrir un reporte cerrado");
     }

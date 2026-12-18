@@ -38,9 +38,7 @@ public static class SesionServicios
         // Todo pide sesión, salvo lo que diga AllowAnonymous.
         servicios.AddAuthorizationBuilder()
             .AddPolicy(Permisos.SoloAdministrador, p => p.RequireRole(nameof(Rol.Administrador)))
-            .AddPolicy(Permisos.SoloSupervisor, p => p.RequireRole(nameof(Rol.Supervisor)))
-            .AddPolicy(Permisos.CargarEmpresas, p => p.RequireRole(nameof(Rol.Supervisor), nameof(Rol.Administrador)))
-            .AddPolicy(Permisos.VerTodo, p => p.RequireRole(Permisos.RolesQueVenTodo))
+            .AddPolicy(Permisos.Supervisar, p => p.RequireRole(Permisos.RolesQueSupervisan))
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
     }
 

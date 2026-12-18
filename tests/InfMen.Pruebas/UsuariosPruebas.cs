@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using InfMen.Api.Empresas;
 using InfMen.Api.Sesion;
 using InfMen.Api.Usuarios;
 using InfMen.Dominio.Usuarios;
@@ -46,6 +47,33 @@ public sealed class UsuariosPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         await cliente.PostAsJsonAsync("/api/usuarios", Medico(), Json.Opciones).Rechaza(HttpStatusCode.Forbidden);
         await cliente.PutAsJsonAsync($"/api/usuarios/{id}", new UsuarioCambios("X", CorreoNuevo(), null, true)).Rechaza(HttpStatusCode.Forbidden);
         await cliente.PutAsJsonAsync($"/api/usuarios/{id}/clave", new ClaveNueva(ApiDePrueba.Clave)).Rechaza(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData(Rol.Supervisor)]
+    [InlineData(Rol.Administrador)]
+    public async Task Quien_carga_empresas_crea_medicos_y_solo_medicos(Rol rol)
+    {
+        var (_, cliente) = await api.Entrar(rol);
+        var correo = CorreoNuevo();
+        Task<HttpResponseMessage> CrearMedico(string conCorreo, string clave) =>
+            cliente.PostAsJsonAsync("/api/medicos", new { nombre = "Rosa Quispe", correo = conCorreo, colegiatura = "CMP-9", clave, rol = "Administrador" });
+
+        var medico = await (await CrearMedico(correo, ApiDePrueba.Clave)).Leer<MedicoDto>();
+
+        Assert.Equal(new MedicoDto(medico.Id, "Rosa Quispe", true), medico);
+        var lista = await (await _admin.GetAsync("/api/usuarios")).Leer<List<UsuarioDetalle>>();
+        Assert.Equal(new UsuarioDetalle(medico.Id, "Rosa Quispe", correo, Rol.Medico, "CMP-9", true), lista.Single(u => u.Id == medico.Id));
+        await api.ClienteDe(correo);
+        await CrearMedico(correo, ApiDePrueba.Clave).Rechaza(HttpStatusCode.Conflict, correo);
+        await CrearMedico(CorreoNuevo(), "corta").Rechaza(HttpStatusCode.BadRequest, "12 caracteres");
+    }
+
+    [Fact]
+    public async Task Un_medico_no_crea_medicos()
+    {
+        var (_, cliente) = await api.Entrar(Rol.Medico);
+        await cliente.PostAsJsonAsync("/api/medicos", new { nombre = "X", correo = CorreoNuevo(), clave = ApiDePrueba.Clave }).Rechaza(HttpStatusCode.Forbidden);
     }
 
     [Fact]

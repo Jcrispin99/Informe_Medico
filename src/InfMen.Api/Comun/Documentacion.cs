@@ -27,8 +27,8 @@ public static class Documentacion
 
         Los ejemplos ya vienen llenos; solo cambia los `id` por los que te salieron. Orden sugerido:
 
-        - **Administrador:** crea un médico y un supervisor.
-        - **Supervisor:** crea una empresa, asígnale el médico, agrega la orden de servicio y abre el mes.
+        - **Administrador:** crea un supervisor. También puede hacer todo lo que hace el supervisor.
+        - **Supervisor:** crea un médico y una empresa, asígnale el médico, agrega la orden de servicio y abre el mes.
         - **Médico:** busca su entrega, guarda valores, pone 0 en lo que no tuvo y envía.
         - **Supervisor:** mira el reporte sumado, devuelve o cierra.
 
@@ -40,6 +40,7 @@ public static class Documentacion
         new Credenciales("admin@ejemplo.pe", "tu-clave"),
         new CambioDeClave("tu-clave", "una-clave-nueva-larga"),
         new UsuarioNuevo("Ana Ruiz", "ana.ruiz@ejemplo.pe", Rol.Medico, "012345", "clave-inicial-larga"),
+        new MedicoNuevo("Luis Soto", "luis.soto@ejemplo.pe", "067890", "clave-inicial-larga"),
         new UsuarioCambios("Ana Ruiz Soto", "ana.ruiz@ejemplo.pe", "012345", true),
         new ClaveNueva("otra-clave-inicial"),
         new EmpresaDatos("20123456786", "Minera Ejemplo S.A.C.", "Minera Ejemplo", "Av. Principal 123, Lima", "contacto@ejemplo.pe", "01 555 0000", "Rosa Díaz", true),

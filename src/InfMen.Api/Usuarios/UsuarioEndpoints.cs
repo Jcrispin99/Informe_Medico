@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Security.Claims;
 using InfMen.Api.Comun;
 using InfMen.Api.Datos;
+using InfMen.Api.Empresas;
 using InfMen.Api.Sesion;
 using InfMen.Dominio.Comun;
 using InfMen.Dominio.Usuarios;
@@ -11,6 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace InfMen.Api.Usuarios;
 
 public sealed record UsuarioNuevo(string? Nombre, string? Correo, Rol? Rol, string? Colegiatura, string? Clave);
+
+/// <summary>Sin rol: por aquí solo se crean médicos.</summary>
+public sealed record MedicoNuevo(string? Nombre, string? Correo, string? Colegiatura, string? Clave);
 
 public sealed record UsuarioCambios(string? Nombre, string? Correo, string? Colegiatura, bool Activo);
 
@@ -30,12 +34,26 @@ public static class UsuarioEndpoints
         var grupo = rutas.MapGroup("/api/usuarios").WithTags("Usuarios").RequireAuthorization(Permisos.SoloAdministrador);
         grupo.MapGet("", (InfMenDb db, CancellationToken cancelacion) =>
             db.Usuarios.OrderBy(u => u.Nombre).Select(ADetalle).ToListAsync(cancelacion)).WithSummary("Todos los usuarios");
-        grupo.MapPost("", CrearAsync).WithSummary("Crear un usuario");
+        grupo.MapPost("", async (UsuarioNuevo datos, InfMenDb db, CifradorDeClaves cifrador, CancellationToken cancelacion) =>
+                TypedResults.Created((string?)null, Detallar(await CrearAsync(datos, db, cifrador, cancelacion))))
+            .WithSummary("Crear un usuario");
         grupo.MapPut("{id:int}", CorregirAsync).WithSummary("Corregir o desactivar un usuario");
         grupo.MapPut("{id:int}/clave", ReponerClaveAsync).WithSummary("Poner una clave nueva a quien la olvidó");
+
+        var medicos = rutas.MapGroup("/api/medicos").WithTags("Médicos").RequireAuthorization(Permisos.Supervisar);
+        medicos.MapGet("", (InfMenDb db, CancellationToken cancelacion) =>
+                db.Usuarios.Where(u => u.Rol == Rol.Medico && u.Activo).OrderBy(u => u.Nombre)
+                    .Select(u => new MedicoDto(u.Id, u.Nombre, u.Activo)).ToListAsync(cancelacion))
+            .WithSummary("Médicos que se pueden asignar");
+        medicos.MapPost("", async (MedicoNuevo datos, InfMenDb db, CifradorDeClaves cifrador, CancellationToken cancelacion) =>
+            {
+                var nuevo = await CrearAsync(new UsuarioNuevo(datos.Nombre, datos.Correo, Rol.Medico, datos.Colegiatura, datos.Clave), db, cifrador, cancelacion);
+                return TypedResults.Created((string?)null, new MedicoDto(nuevo.Id, nuevo.Nombre, nuevo.Activo));
+            })
+            .WithSummary("Crear la cuenta de un médico");
     }
 
-    private static async Task<Created<UsuarioDetalle>> CrearAsync(
+    private static async Task<Usuario> CrearAsync(
         UsuarioNuevo datos, InfMenDb db, CifradorDeClaves cifrador, CancellationToken cancelacion)
     {
         var usuario = new Usuario(
@@ -44,7 +62,7 @@ public static class UsuarioEndpoints
         await ExigirCorreoLibreAsync(db, usuario.Correo, usuario.Id, cancelacion);
         db.Add(usuario);
         await db.SaveChangesAsync(cancelacion);
-        return TypedResults.Created((string?)null, Detallar(usuario));
+        return usuario;
     }
 
     private static async Task<Results<Ok<UsuarioDetalle>, NotFound>> CorregirAsync(

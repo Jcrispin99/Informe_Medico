@@ -30,7 +30,7 @@ public static class ReporteConsultas
     /// <summary>El médico ve los reportes en que participa y los de las empresas que tiene asignadas hoy.</summary>
     public static IQueryable<Reporte> ReportesVisiblesPara(this InfMenDb db, ClaimsPrincipal yo, DateOnly hoy)
     {
-        if (yo.VeTodo()) return db.Reportes;
+        if (yo.Supervisa()) return db.Reportes;
 
         var id = yo.Id();
         var empresas = db.Empresas.VisiblesPara(yo, hoy);

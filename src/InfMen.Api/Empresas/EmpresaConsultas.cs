@@ -11,7 +11,7 @@ public static class EmpresaConsultas
     /// <summary>Las empresas que puede ver esta persona. El médico, solo las que tiene asignadas hoy.</summary>
     public static IQueryable<Empresa> VisiblesPara(this DbSet<Empresa> empresas, ClaimsPrincipal yo, DateOnly hoy)
     {
-        if (yo.VeTodo()) return empresas;
+        if (yo.Supervisa()) return empresas;
 
         var id = yo.Id();
         return empresas.Where(e => e.Asignaciones.Any(a => a.MedicoId == id && a.Desde <= hoy && (a.Hasta == null || a.Hasta >= hoy)));

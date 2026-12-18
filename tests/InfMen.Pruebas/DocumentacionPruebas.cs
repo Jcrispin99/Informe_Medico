@@ -46,6 +46,8 @@ public sealed class DocumentacionPruebas(ApiDePrueba api) : IClassFixture<ApiDeP
         await (await Probar($"{empresa}/medicos", "AsignacionDatos")).Leer<JsonNode>();
         await (await Probar($"{empresa}/ordenes", "OrdenDatos")).Leer<JsonNode>();
 
+        await (await Probar("/api/medicos", "MedicoNuevo")).Leer<JsonNode>();
+
         // El médico del ejemplo llena y envía noviembre de 2026; el supervisor abre, devuelve y cierra.
         var supervisor = (await api.Entrar(Rol.Supervisor)).Cliente;
         var ana = await api.ClienteDe("ana.ruiz@ejemplo.pe", "clave-inicial-larga");
