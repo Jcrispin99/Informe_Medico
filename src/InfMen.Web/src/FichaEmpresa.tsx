@@ -1,6 +1,7 @@
 import { type ChangeEvent, useState } from 'react';
 import { Anillo } from './Anillo';
 import type { Api, Metodo } from './api';
+import { conOtro } from './cuentas';
 import { DOCUMENTO, EDIFICIO, ESTETOSCOPIO, IMAGEN } from './dibujos';
 import { vigente } from './fechas';
 import { type Entrada, Formulario } from './Formulario';
@@ -47,10 +48,10 @@ async function abrir(api: Api, id: string) {
 export function FichaEmpresa({ id }: { id: string }) {
   const { api } = useSesion();
   const { datos, error, poner, recargar } = useDatos(() => abrir(api, id), [api, id]);
-  return datos ? <Ficha {...datos} alCambiar={(empresa) => poner({ ...datos, empresa })} /> : <Esperando error={error} recargar={recargar} />;
+  return datos ? <Ficha {...datos} alCambiar={(empresa) => poner({ ...datos, empresa })} alCrearMedico={(medico) => poner({ ...datos, medicos: conOtro(datos.medicos, medico) })} /> : <Esperando error={error} recargar={recargar} />;
 }
 
-function Ficha({ empresa, medicos, alCambiar }: { empresa: Empresa; medicos: Medico[]; alCambiar: (empresa: Empresa) => void }) {
+function Ficha({ empresa, medicos, alCambiar, alCrearMedico }: { empresa: Empresa; medicos: Medico[]; alCambiar: (empresa: Empresa) => void; alCrearMedico: (medico: Medico) => void }) {
   const { api } = useSesion();
   const [logos, setLogos] = useState(0);
   const partes = partesDe(empresa);
@@ -77,7 +78,7 @@ function Ficha({ empresa, medicos, alCambiar }: { empresa: Empresa; medicos: Med
       <h1>{partes[paso]?.nombre}</h1>
       {paso === 0 && <DatosDeEmpresa empresa={empresa} cambiar={cambiar} />}
       {paso === 1 && <PonerLogo subir={subir} />}
-      {paso === 2 && <MedicosDeEmpresa empresa={empresa} medicos={medicos} cambiar={cambiar} />}
+      {paso === 2 && <MedicosDeEmpresa empresa={empresa} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />}
       {paso === 3 && <OrdenesDeEmpresa empresa={empresa} cambiar={cambiar} />}
     </Marco>
   );

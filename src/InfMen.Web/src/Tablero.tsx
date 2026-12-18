@@ -27,22 +27,20 @@ const renglones = ({ reportes, sinReporte }: DatosDelMes): Renglon[] => [
   ...sinReporte.map((s): Renglon => ({ empresa: s, tono: 'apagado', texto: s.tieneOrden ? 'Falta abrir' : 'Sin orden', motivo: s.motivo })),
 ];
 
-function titular(empresas: number, porRevisar: number, decide: boolean) {
+function titular(empresas: number, porRevisar: number) {
   if (!empresas) return 'Todavía no hay empresas';
   if (!porRevisar) return 'No queda nada por revisar';
-  if (!decide) return porRevisar === 1 ? '1 empresa por revisar' : `${porRevisar} empresas por revisar`;
   return porRevisar === 1 ? '1 empresa espera tu revisión' : `${porRevisar} empresas esperan tu revisión`;
 }
 
 /** El inicio de supervisión y administración: cómo va cada empresa en un mes. */
 export function Tablero({ mes }: { mes: string }) {
-  const { api, usuario } = useSesion();
+  const { api } = useSesion();
   const { datos, error, poner, recargar } = useDatos(() => api.leer<DatosDelMes>(mes ? `reportes?mes=${mes}` : 'reportes'), [api, mes]);
   const [elegida, setElegida] = useState<number | null>(null);
   const [falloAlAbrir, setFalloAlAbrir] = useState('');
   if (!datos) return <Esperando error={error} recargar={recargar} />;
 
-  const decide = usuario.rol === 'Supervisor';
   const lista = renglones(datos);
   const cerradas = datos.reportes.filter((r) => r.estado === 'Cerrado').length;
   const porAbrir = datos.sinReporte.filter((s) => s.tieneOrden).length;
@@ -60,10 +58,10 @@ export function Tablero({ mes }: { mes: string }) {
       </>
     )}
     >
-      <h1>{titular(lista.length, datos.reportes.filter((r) => r.estado === 'EnRevision').length, decide)}</h1>
+      <h1>{titular(lista.length, datos.reportes.filter((r) => r.estado === 'EnRevision').length)}</h1>
       {lista.length === 0 && <p>Cada empresa con su orden de servicio aparecerá aquí en cuanto se cargue.</p>}
       {lista.length === 0 && <div className="botones"><a className="boton principal" href="#/empresas/nueva">Agregar la primera empresa</a></div>}
-      {decide && porAbrir > 0 && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
+      {porAbrir > 0 && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
       {falloAlAbrir && <p role="alert" className="error">{falloAlAbrir}</p>}
       <ul className="lista">
         {lista.map(({ empresa, tono, texto, reporte, motivo }) => (

@@ -179,16 +179,44 @@ describe('los médicos de una empresa', () => {
     expect(screen.queryByLabelText('Médico')).toBeNull();
   });
 
-  test('sin médicos creados, supervisión sabe a quién pedirlos', async () => {
-    await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET medicos': [] }, 'Supervisor');
-    expect(screen.getByText(/Pide a administración/)).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Crear un médico' })).toBeNull();
+  test.each<Rol>(['Administrador', 'Supervisor'])('%s crea un médico sin salir de la ficha, y queda elegido para asignarlo', async (rol) => {
+    const pedidos = await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'POST medicos': { id: 23, nombre: 'Berta Díaz', activo: true } }, rol);
+    await pulsar('Crear un médico');
+    expect(screen.queryByRole('button', { name: /un médico$/ })).toBeNull();
+    await escribir('Nombre', 'Berta Díaz');
+    await escribir('Correo', 'berta@infmen.test');
+    await escribir('Colegiatura (opcional)', 'CMP-9');
+    await escribir(/^Clave inicial/, 'clave-inicial-larga');
+    await pulsar('Crear');
+    expect(await screen.findByLabelText('Médico')).toHaveValue('23');
+    await waitFor(() => expect(boton('Asignar')).toBeEnabled());
+    expect(screen.queryByText('Guardado.')).toBeNull();
+    expect(within(screen.getByLabelText('Médico')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elige', 'Ana Ruiz', 'Berta Díaz', 'Luis Soto']);
+    expect(pedidos).toEqual([['POST medicos', { nombre: 'Berta Díaz', correo: 'berta@infmen.test', colegiatura: 'CMP-9', clave: 'clave-inicial-larga' }]]);
   });
 
-  test('sin médicos creados, administración sabe dónde crearlos', async () => {
+  test('si cancela tras crearlo, la cuenta queda y ya no está elegida', async () => {
+    await enMedicos(undefined, { 'POST medicos': { id: 23, nombre: 'Berta Díaz', activo: true } });
+    expect(screen.queryByText('Todavía no hay médicos con acceso.')).toBeNull();
+    await pulsar('Crear un médico');
+    await escribir('Nombre', 'Berta Díaz');
+    await escribir('Correo', 'berta@infmen.test');
+    await escribir(/^Clave inicial/, 'clave-inicial-larga');
+    await pulsar('Crear');
+    await screen.findByLabelText('Médico');
+    await pulsar('Cancelar');
+    await pulsar('Asignar un médico');
+    expect(screen.getByLabelText('Médico')).toHaveValue('');
+    expect(within(screen.getByLabelText('Médico')).getByRole('option', { name: 'Berta Díaz' })).toBeVisible();
+  });
+
+  test('sin médicos creados, empieza por crear uno', async () => {
     await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET medicos': [] });
-    expect(screen.getByRole('link', { name: 'Crear un médico' })).toHaveAttribute('href', '#/usuarios');
+    expect(screen.getByText('Todavía no hay médicos con acceso.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Asignar un médico' })).toBeNull();
+    await pulsar('Crear un médico');
+    await pulsar('Cancelar');
+    expect(boton('Crear un médico')).toBeVisible();
   });
 
   test('cambia las fechas', async () => {
@@ -284,6 +312,7 @@ describe('los usuarios', () => {
     await escribir(/^Clave inicial/, 'clave-inicial-larga');
     await pulsar('Crear');
     expect(await screen.findByRole('heading', { name: '2 personas pueden entrar' })).toBeVisible();
+    expect(screen.queryByLabelText('Nombre')).toBeNull();
     expect(pedidos).toEqual([['POST usuarios', { rol: 'Medico', nombre: 'Ana Ruiz', correo: 'ana@infmen.test', colegiatura: 'CMP-1', clave: 'clave-inicial-larga' }]]);
   });
 
@@ -299,11 +328,32 @@ describe('los usuarios', () => {
   test('corrige los datos de alguien', async () => {
     const pedidos = await abrir('/usuarios', { 'GET usuarios': CUENTAS, 'PUT usuarios/20': cuenta({ nombre: 'Ana Ruiz Vega' }) });
     await pulsar(/^Ana Ruiz/);
+    expect(screen.getByRole('button', { name: /^Ana Ruiz/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^Luis Soto/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Ana Ruiz');
     await escribir('Nombre', 'Ana Ruiz Vega');
     await pulsar('Guardar los cambios');
     expect(await screen.findByText('Guardado.')).toBeVisible();
     expect(screen.getByRole('button', { name: /^Ana Ruiz Vega/ })).toBeVisible();
     expect(pedidos).toEqual([['PUT usuarios/20', { nombre: 'Ana Ruiz Vega', correo: 'ana@infmen.test', colegiatura: 'CMP-1', activo: true }]]);
+  });
+
+  test('se cierra lo que se abrió', async () => {
+    await abrir('/usuarios', { 'GET usuarios': CUENTAS });
+    await pulsar('Crear un usuario');
+    await pulsar('Cancelar');
+    expect(boton('Crear un usuario')).toBeVisible();
+    await pulsar(/^Ana Ruiz/);
+    await pulsar(/^Ana Ruiz/);
+    expect(screen.queryByLabelText('Nombre')).toBeNull();
+  });
+
+  test('si no se puede devolver el acceso, dice por qué', async () => {
+    await abrir('/usuarios', { 'GET usuarios': [YO, cuenta({ activo: false })], 'PUT usuarios/20': new Rechazo(409, 'Alguien lo cambió a la vez.') });
+    await pulsar(/^Ana Ruiz/);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await pulsar('Devolver el acceso');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Alguien lo cambió a la vez.');
   });
 
   test('pone una clave nueva', async () => {

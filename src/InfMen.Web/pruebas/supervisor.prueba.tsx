@@ -39,6 +39,28 @@ describe('el inicio del supervisor', () => {
     expect(pedidos).toEqual([['POST reportes/abrir', { mes: '2026-11' }]]);
   });
 
+  test('si no se puede abrir el mes, dice por qué', async () => {
+    entrarComo('Supervisor');
+    const [enRevision] = tablero().reportes;
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [enRevision!, { ...enRevision!, id: 8, empresa: { id: 8, razonSocial: 'Agrícola Norte' } }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: true, motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': new Rechazo(400, 'Ese mes todavía no termina.') });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: '2 empresas esperan tu revisión' })).toBeVisible();
+    expect(screen.getByText('0', { selector: '.numero' })).toHaveTextContent('0/3');
+    expect(screen.queryByText(/aparecerá aquí/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Agregar la primera empresa' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(boton('Abrir noviembre'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ese mes todavía no termina.');
+  });
+
+  test('solo se devuelve lo que ya se envió', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes/3': reporte({ entregas: [avance(), { ...LUIS, estado: 'Borrador' }, avance({ id: 9, medico: { id: 22, nombre: 'Rosa Quispe', activo: true }, estado: 'Retirada' })] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/Minera/));
+    expect((await screen.findAllByRole('button', { name: /^(Devolver|Volver a incluir)/ })).map((b) => b.getAttribute('aria-label'))).toEqual(['Devolver a Ana Ruiz']);
+  });
+
   test('recién instalado, sin empresas, dice qué falta', async () => {
     entrarComo('Administrador');
     servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [] }) });
@@ -123,14 +145,16 @@ describe('el inicio del supervisor', () => {
     expect(screen.getByText('Sin datos en junio')).toBeVisible();
   });
 
-  test('administración mira, pero no decide', async () => {
+  test('administración decide igual que supervisión', async () => {
     entrarComo('Administrador');
-    servidor(API);
+    const pedidos = servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: true, motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero(), 'POST reportes/3/cerrar': reporte({ estado: 'Cerrado' }) });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: '1 empresa por revisar' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
+    await userEvent.click(await empresa('Abrir noviembre'));
     await userEvent.click(await empresa(/Minera/));
-    expect(await screen.findByRole('link', { name: 'Ver el reporte completo' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Devolver|Cerrar el reporte/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Devolver a Ana Ruiz' })).toBeVisible();
+    await userEvent.click(boton('Cerrar el reporte'));
+    await waitFor(() => expect(pedidos.map(([ruta]) => ruta)).toEqual(['POST reportes/abrir', 'POST reportes/3/cerrar']));
   });
 });
 
@@ -176,6 +200,15 @@ describe('el reporte sumado', () => {
     await userEvent.type(screen.getByRole('textbox'), 'Ana viajó');
     await userEvent.click(boton('Hacer titular'));
     await waitFor(() => expect(pedidos).toEqual([['POST reportes/3/entregas/8/retirar', { motivo: 'De vacaciones' }], ['PUT reportes/3/titular', { medicoId: 21, motivo: 'Ana viajó' }]]));
+  });
+
+  test('a quien se retiró se le puede volver a incluir', async () => {
+    const pedidos = await abrir('Supervisor', { 'GET reportes/3': reporte({ entregas: [avance(), { ...LUIS, estado: 'Retirada' }] }), 'POST reportes/3/entregas/8/devolver': reporte() });
+    expect(screen.queryByRole('button', { name: 'Retirar a Ana Ruiz' })).toBeNull();
+    await userEvent.click(boton('Volver a incluir a Luis Soto'));
+    await userEvent.type(screen.getByRole('textbox', { name: '¿Qué debe hacer Luis Soto ahora?' }), 'Completa noviembre');
+    await userEvent.click(boton('Volver a incluir'));
+    await waitFor(() => expect(pedidos).toEqual([['POST reportes/3/entregas/8/devolver', { motivo: 'Completa noviembre' }]]));
   });
 
   test('reabrir pide un motivo, y se puede cancelar', async () => {

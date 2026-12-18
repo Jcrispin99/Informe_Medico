@@ -129,7 +129,7 @@ describe('llenar el mes', () => {
     expect(boton('Enviar a revisión')).toBeDisabled();
     await userEvent.type(porque, 'Se citó a cesados de octubre');
     await userEvent.click(boton('Enviar a revisión'));
-    expect(await screen.findByText(/el supervisor te lo devuelve con una nota/)).toBeVisible();
+    expect(await screen.findByText(/te lo devolverán con una nota/)).toBeVisible();
     expect(pedidos.at(-1)).toEqual(['POST entregas/7/enviar', { explicaciones: { A1: 'Se citó a cesados de octubre' } }]);
     expect(campo('Programados')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Enviar a revisión' })).toBeNull();

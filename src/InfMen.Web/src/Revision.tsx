@@ -39,12 +39,12 @@ function PedirMotivo({ pregunta, ocupado, alConfirmar, alCancelar }: PorConfirma
 
 interface Datos { catalogo: Seccion[]; reporte: Reporte; completa?: boolean; alCambiar: (reporte: Reporte) => void }
 
-/** Los médicos, los avisos y lo que el supervisor puede decidir. Se usa en el inicio y en el reporte completo. */
+/** Los médicos, los avisos y lo que puede decidir quien supervisa. Se usa en el inicio y en el reporte completo. */
 export function Revision({ catalogo, reporte, completa = false, alCambiar }: Datos) {
   const { api, usuario } = useSesion();
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const { ocupado, error, hacer, olvidarError } = useAccion();
-  const decide = usuario.rol === 'Supervisor';
+  const decide = usuario.rol !== 'Medico';
   const puede = decide && !pregunta;
   const cerrado = reporte.estado === 'Cerrado';
   const ruta = `reportes/${reporte.id}`;

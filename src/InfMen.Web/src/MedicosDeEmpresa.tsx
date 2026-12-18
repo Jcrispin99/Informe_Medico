@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { claveParaDar, datosDeCuenta } from './cuentas';
 import { rango } from './fechas';
 import type { Cambiar } from './FichaEmpresa';
 import { type Entrada, Formulario } from './Formulario';
@@ -10,8 +11,10 @@ const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
   { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'date', opcional: true, valor: asignacion?.hasta ?? null, ayuda: 'Déjalo vacío mientras siga atendiendo a la empresa.' },
 ];
 
+interface Datos { empresa: Empresa; medicos: Medico[]; cambiar: Cambiar; alCrearMedico: (medico: Medico) => void }
+
 /** Quién atiende a la empresa y desde cuándo. Cada mes se abre una entrega por cada médico que la atendió. */
-export function MedicosDeEmpresa({ empresa, medicos, cambiar }: { empresa: Empresa; medicos: Medico[]; cambiar: Cambiar }) {
+export function MedicosDeEmpresa({ empresa, medicos, cambiar, alCrearMedico }: Datos) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrar = () => setAbierto(null);
   return (
@@ -36,27 +39,44 @@ export function MedicosDeEmpresa({ empresa, medicos, cambiar }: { empresa: Empre
           </li>
         ))}
       </ul>
-      {abierto === 'nuevo' && (
-        <Formulario
-          entradas={[{ nombre: 'medicoId', etiqueta: 'Médico', opciones: medicos.map((m) => ({ valor: m.id, texto: m.nombre })) }, ...fechas()]}
-          boton="Asignar" cancelar={cerrar} guardar={async ({ medicoId, ...resto }) => { await cambiar('POST', '/medicos', { medicoId: Number(medicoId), ...resto }); cerrar(); }}
-        />
-      )}
-      {abierto !== 'nuevo' && (
-        <div className="botones">
-          {medicos.length > 0
-            ? <button type="button" className="boton principal" onClick={() => setAbierto('nuevo')}>Asignar un médico</button>
-            : <SinMedicos />}
-        </div>
-      )}
+      <MasMedicos abierto={abierto} abrir={setAbierto} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />
     </>
   );
 }
 
-/** Las cuentas las crea administración. */
-function SinMedicos() {
-  const { usuario } = useSesion();
-  return usuario.rol === 'Administrador'
-    ? <><p>Todavía no hay médicos con acceso.</p><a className="boton principal" href="#/usuarios">Crear un médico</a></>
-    : <p>Todavía no hay médicos con acceso. Pide a administración que cree la cuenta del médico.</p>;
+interface Mas extends Pick<Datos, 'medicos' | 'cambiar' | 'alCrearMedico'> { abierto: string | null; abrir: (cual: string | null) => void }
+
+/** Asignar a un médico. Si todavía no tiene cuenta, se crea aquí mismo y queda elegido. */
+function MasMedicos({ abierto, abrir, medicos, cambiar, alCrearMedico }: Mas) {
+  const { api } = useSesion();
+  const [recien, setRecien] = useState<number | null>(null);
+  const cerrar = () => { abrir(null); setRecien(null); };
+
+  if (abierto === 'asignar') {
+    return (
+      <Formulario
+        key="asignar"
+        entradas={[{ nombre: 'medicoId', etiqueta: 'Médico', valor: recien, opciones: medicos.map((m) => ({ valor: m.id, texto: m.nombre })) }, ...fechas()]}
+        boton="Asignar" cancelar={cerrar} guardar={async ({ medicoId, ...resto }) => { await cambiar('POST', '/medicos', { medicoId: Number(medicoId), ...resto }); cerrar(); }}
+      />
+    );
+  }
+  if (abierto === 'crear') {
+    const crear = async (valores: object) => {
+      const medico = await api.mandar<Medico>('POST', 'medicos', valores);
+      alCrearMedico(medico);
+      setRecien(medico.id);
+      abrir('asignar');
+    };
+    return <Formulario key="crear" entradas={[...datosDeCuenta('Medico'), claveParaDar('Clave inicial')]} boton="Crear" cancelar={cerrar} guardar={crear} />;
+  }
+  return (
+    <>
+      {medicos.length === 0 && <p>Todavía no hay médicos con acceso.</p>}
+      <div className="botones">
+        {medicos.length > 0 && <button type="button" className="boton principal" onClick={() => abrir('asignar')}>Asignar un médico</button>}
+        <button type="button" className={`boton ${medicos.length > 0 ? '' : 'principal'}`} onClick={() => abrir('crear')}>Crear un médico</button>
+      </div>
+    </>
+  );
 }

@@ -1,20 +1,14 @@
 import { useState } from 'react';
 import { Anillo } from './Anillo';
+import { claveParaDar, conOtro, datosDeCuenta } from './cuentas';
 import { Fila, iniciales } from './Fila';
-import { type Entrada, Formulario } from './Formulario';
+import { Formulario } from './Formulario';
 import { Esperando, Marco } from './Marco';
 import { useSesion } from './sesion';
 import type { Cuenta, Rol } from './tipos';
 import { useAccion, useDatos } from './useDatos';
 
 const QUE_HACE: Record<Rol, string> = { Medico: 'Medicina ocupacional', Supervisor: 'Supervisión', Administrador: 'Administración' };
-const AYUDA_CLAVE = 'Al menos 12 caracteres. Dásela en persona y pídele que la cambie al entrar.';
-
-const datosDe = (rol: Rol, cuenta?: Cuenta): Entrada<'nombre' | 'correo' | 'colegiatura'>[] => [
-  { nombre: 'nombre', etiqueta: 'Nombre', valor: cuenta?.nombre ?? null },
-  { nombre: 'correo', etiqueta: 'Correo', tipo: 'email', valor: cuenta?.correo ?? null, ayuda: 'Con él entra al sistema.' },
-  ...(rol === 'Medico' ? [{ nombre: 'colegiatura' as const, etiqueta: 'Colegiatura', opcional: true, valor: cuenta?.colegiatura ?? null }] : []),
-];
 
 /** Quién puede entrar y qué hace. */
 export function Usuarios() {
@@ -25,7 +19,7 @@ export function Usuarios() {
 
   const conAcceso = cuentas.filter((c) => c.activo).length;
   const alternar = (id: number) => setElegida((actual) => (actual === id ? null : id));
-  const agregar = (nueva: Cuenta) => { poner([...cuentas, nueva].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))); setElegida(null); };
+  const agregar = (nueva: Cuenta) => { poner(conOtro(cuentas, nueva)); setElegida(null); };
   return (
     <Marco izquierda={(
       <Anillo tramos={cuentas.map((c) => ({ id: c.id, tono: c.activo ? 'hielo' : 'apagado', letras: iniciales(c.nombre), esta: c.id === elegida, elegir: () => alternar(c.id) }))}>
@@ -57,7 +51,7 @@ function Crear({ alCrear, cancelar }: { alCrear: (cuenta: Cuenta) => void; cance
     <Formulario
       entradas={[
         { nombre: 'rol', etiqueta: 'Qué hará', valor: rol, opciones: roles, alElegir: (valor) => setRol(valor as Rol), ayuda: 'No se puede cambiar después.' },
-        ...datosDe(rol), { nombre: 'clave', etiqueta: 'Clave inicial', ayuda: AYUDA_CLAVE },
+        ...datosDeCuenta(rol), claveParaDar('Clave inicial'),
       ]}
       boton="Crear" cancelar={cancelar} guardar={async (valores) => alCrear(await api.mandar<Cuenta>('POST', 'usuarios', valores))}
     />
@@ -76,7 +70,7 @@ function Corregir({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: (cuenta: C
   if (abierto === 'clave') {
     return (
       <Formulario
-        entradas={[{ nombre: 'clave', etiqueta: 'Clave nueva', ayuda: AYUDA_CLAVE }]} boton="Cambiar la clave" cancelar={cerrar}
+        entradas={[claveParaDar('Clave nueva')]} boton="Cambiar la clave" cancelar={cerrar}
         guardar={async (valores) => { await api.mandar('PUT', `usuarios/${cuenta.id}/clave`, valores); setAviso(`Listo. Dale la clave nueva a ${nombre}.`); cerrar(); }}
       />
     );
@@ -86,7 +80,7 @@ function Corregir({ cuenta, alCambiar }: { cuenta: Cuenta; alCambiar: (cuenta: C
   }
   return (
     <>
-      <Formulario entradas={datosDe(cuenta.rol, cuenta)} boton="Guardar los cambios" guardar={guardar} />
+      <Formulario entradas={datosDeCuenta(cuenta.rol, cuenta)} boton="Guardar los cambios" guardar={guardar} />
       {aviso && <p role="status">{aviso}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       <div className="botones">

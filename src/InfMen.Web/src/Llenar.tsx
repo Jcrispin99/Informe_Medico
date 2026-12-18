@@ -38,7 +38,7 @@ function useNoPerderNada(cuaderno: Cuaderno) {
 
 /** El pie de la hoja: qué falta para enviar, o qué pasa después de enviar. */
 function QueSigue({ enviada, falta, ir }: { enviada: boolean; falta: ReturnType<typeof loQueFalta>; ir: (seccion: number, enfocar: string) => void }) {
-  if (enviada) return <p className="suave">Enviado. Si hay algo que corregir, el supervisor te lo devuelve con una nota.</p>;
+  if (enviada) return <p className="suave">Enviado. Si hay algo que corregir, te lo devolverán con una nota.</p>;
   return falta && <p className="suave">{falta.texto} <button type="button" className="enlace" onClick={() => ir(falta.seccion, '[data-falta]')}>Ir al primero</button></p>;
 }
 
@@ -85,7 +85,7 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
           <Logo empresa={entrega.empresa} /><span>{entrega.empresa.razonSocial}, {mesLargo(entrega.mes)}</span>
           <span role="status" className="suave">{guardadoEl && !error && `Guardado a las ${hora(guardadoEl)}`}</span>
         </div>
-        {entrega.observacion && <p className="aviso">El supervisor te la devolvió: «{entrega.observacion}»</p>}
+        {entrega.observacion && <p className="aviso">Te la devolvieron: «{entrega.observacion}»</p>}
         <div className="titulo">
           <h1>{actual.nombre}</h1>
           {!enviada && actual.filas.some((f) => f.falta === 'cantidad') && <button type="button" className="boton atento" disabled={ocupado} onClick={() => void cuaderno.sinActividad(actual.numero)}>Poner 0 en lo vacío</button>}
