@@ -36,6 +36,20 @@ function useNoPerderNada(cuaderno: Cuaderno) {
   }, [cuaderno]);
 }
 
+/** El pie de la hoja: qué falta para enviar, o qué pasa después de enviar. */
+function QueSigue({ enviada, falta, ir }: { enviada: boolean; falta: ReturnType<typeof loQueFalta>; ir: (seccion: number, enfocar: string) => void }) {
+  if (enviada) return <p className="suave">Enviado. Si hay algo que corregir, el supervisor te lo devuelve con una nota.</p>;
+  return falta && <p className="suave">{falta.texto} <button type="button" className="enlace" onClick={() => ir(falta.seccion, '[data-falta]')}>Ir al primero</button></p>;
+}
+
+/** Con Enter se pasa al campo siguiente, como en una planilla. */
+function alTeclear(evento: KeyboardEvent<HTMLDivElement>) {
+  if (evento.key !== 'Enter' || !(evento.target as HTMLElement).matches('.cantidad')) return;
+  evento.preventDefault();
+  const paradas = [...evento.currentTarget.querySelectorAll<HTMLElement>('.cantidad, .seguir')];
+  paradas[paradas.indexOf(evento.target as HTMLElement) + 1]?.focus();
+}
+
 function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno }) {
   const { entrega, escritos, explicaciones, ocupado, guardadoEl, error } = useSyncExternalStore(cuaderno.suscribir, cuaderno.leer);
   const hoja = armarHoja(catalogo, entrega, escritos);
@@ -56,12 +70,6 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
 
   const ir = (i: number, enfocar = '') => { porEnfocar.current = enfocar; setPaso(i); };
   const siguiente = hoja[paso + 1];
-  const alTeclear = (evento: KeyboardEvent<HTMLDivElement>) => {
-    if (evento.key !== 'Enter' || !(evento.target as HTMLElement).matches('.cantidad')) return;
-    evento.preventDefault();
-    const paradas = [...evento.currentTarget.querySelectorAll<HTMLElement>('.cantidad, .seguir')];
-    paradas[paradas.indexOf(evento.target as HTMLElement) + 1]?.focus();
-  };
   const secciones = hoja.map((s) => ({ ...s, total: s.filas.length }));
 
   return (
@@ -95,10 +103,7 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
           <button type="button" className="boton claro seguir" onClick={() => ir(siguiente ? paso + 1 : 0, '.cantidad')}>{siguiente ? `Siguiente: ${siguiente.nombre}` : 'Volver a la primera sección'}</button>
           {!enviada && <button type="button" className="boton principal" disabled={ocupado || falta !== null} onClick={() => void cuaderno.enviar()}>{ocupado ? 'Un momento…' : 'Enviar a revisión'}</button>}
         </div>
-        {enviada && <p className="suave">Enviado. Si hay algo que corregir, el supervisor te lo devuelve con una nota.</p>}
-        {!enviada && falta && (
-          <p className="suave">{falta.texto} <button type="button" className="enlace" onClick={() => ir(falta.seccion, '[data-falta]')}>Ir al primero</button></p>
-        )}
+        <QueSigue enviada={enviada} falta={falta} ir={ir} />
         <p><a className="suelto" href={`#/reporte/${entrega.reporteId}`}>Ver el reporte sumado de la empresa</a></p>
       </div>
     </Marco>

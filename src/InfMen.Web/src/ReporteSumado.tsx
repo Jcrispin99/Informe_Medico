@@ -54,7 +54,7 @@ export function ReporteSumado({ id }: { id: string }) {
       <Revision completa catalogo={catalogo} reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
       <h2>Lo que se calcula con estos datos</h2>
       <dl className="calculados">{reporte.calculados.map((c) => <div key={c.nombre}><dt>{c.nombre}</dt><dd>{numero(c.valor)}{c.valor !== null && ` ${c.unidad}`}</dd></div>)}</dl>
-      {usuario.rol !== 'Medico' && <Historial key={JSON.stringify(reporte.entregas) + reporte.estado} reporte={reporte.id} />}
+      {usuario.rol !== 'Medico' && <Historial key={JSON.stringify(reporte.entregas) + reporte.estado} catalogo={catalogo} reporte={reporte.id} />}
     </Marco>
   );
 }

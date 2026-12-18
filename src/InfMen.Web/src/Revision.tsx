@@ -21,6 +21,22 @@ function comoVa(a: Avance) {
 interface Pregunta { texto: string; boton: string; hacer: (motivo: string) => Promise<Reporte> }
 interface Accion { boton: string; aQuien: string; pregunta: Pregunta }
 
+interface PorConfirmar { pregunta: Pregunta; ocupado: boolean; alConfirmar: (motivo: string) => void; alCancelar: () => void }
+
+function PedirMotivo({ pregunta, ocupado, alConfirmar, alCancelar }: PorConfirmar) {
+  const confirmar = (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    alConfirmar(String(new FormData(evento.currentTarget).get('motivo')));
+  };
+  return (
+    <form className="formulario" onSubmit={confirmar}>
+      <label htmlFor="motivo">{pregunta.texto}</label>
+      <textarea id="motivo" name="motivo" rows={2} required maxLength={LARGO_MOTIVO} autoFocus />
+      <div className="botones"><button className="boton claro" disabled={ocupado}>{pregunta.boton}</button><button type="button" className="enlace" onClick={alCancelar}>Cancelar</button></div>
+    </form>
+  );
+}
+
 interface Datos { catalogo: Seccion[]; reporte: Reporte; completa?: boolean; alCambiar: (reporte: Reporte) => void }
 
 /** Los médicos, los avisos y lo que el supervisor puede decidir. Se usa en el inicio y en el reporte completo. */
@@ -30,6 +46,7 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const decide = usuario.rol === 'Supervisor';
+  const puede = decide && !pregunta;
   const cerrado = reporte.estado === 'Cerrado';
   const ruta = `reportes/${reporte.id}`;
 
@@ -45,10 +62,6 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
       setOcupado(false);
     }
   }
-  const confirmar = (evento: FormEvent<HTMLFormElement>) => {
-    evento.preventDefault();
-    if (pregunta) void hacer(pregunta.hacer(String(new FormData(evento.currentTarget).get('motivo'))));
-  };
 
   function acciones(a: Avance): Accion[] {
     if (!decide || cerrado) return [];
@@ -75,17 +88,11 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
       ))}
       {reporte.avisos.map((a) => <p key={a.regla} className="atento">{[a.mensaje, enFrase('Mira', nombresDe(catalogo, a.codigos)), ...a.explicaciones.map((e) => `${e.medico} explica: «${e.texto}»`)].join(' ')}</p>)}
       {reporte.cerradoPor && reporte.cerradoEl && <p className="suave">Lo cerró {reporte.cerradoPor} el {momento(reporte.cerradoEl)}.</p>}
-      {pregunta && (
-        <form key={pregunta.texto} className="formulario" onSubmit={confirmar}>
-          <label htmlFor="motivo">{pregunta.texto}</label>
-          <textarea id="motivo" name="motivo" rows={2} required maxLength={LARGO_MOTIVO} autoFocus />
-          <div className="botones"><button className="boton claro" disabled={ocupado}>{pregunta.boton}</button><button type="button" className="enlace" onClick={() => setPregunta(null)}>Cancelar</button></div>
-        </form>
-      )}
+      {pregunta && <PedirMotivo key={pregunta.texto} pregunta={pregunta} ocupado={ocupado} alConfirmar={(motivo) => void hacer(pregunta.hacer(motivo))} alCancelar={() => setPregunta(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
       <div className="botones">
-        {decide && !pregunta && reporte.estado === 'EnRevision' && <button type="button" className="boton principal" disabled={ocupado} onClick={() => void hacer(api.mandar('POST', `${ruta}/cerrar`))}>Cerrar el reporte</button>}
-        {decide && !pregunta && cerrado && <button type="button" className="boton" onClick={() => setPregunta({ texto: '¿Por qué hay que reabrirlo?', boton: 'Reabrir', hacer: (motivo) => api.mandar('POST', `${ruta}/reabrir`, { motivo }) })}>Reabrir</button>}
+        {puede && reporte.estado === 'EnRevision' && <button type="button" className="boton principal" disabled={ocupado} onClick={() => void hacer(api.mandar('POST', `${ruta}/cerrar`))}>Cerrar el reporte</button>}
+        {puede && cerrado && <button type="button" className="boton" onClick={() => setPregunta({ texto: '¿Por qué hay que reabrirlo?', boton: 'Reabrir', hacer: (motivo) => api.mandar('POST', `${ruta}/reabrir`, { motivo }) })}>Reabrir</button>}
         {!completa && <a className="suelto" href={`#/reporte/${reporte.id}`}>Ver el reporte completo</a>}
       </div>
     </div>

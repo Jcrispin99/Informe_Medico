@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { App } from '../src/App';
+import type { Movimiento } from '../src/tipos';
 import { avance, CATALOGO, entrarComo, LUIS, Rechazo, reporte, servidor, tablero } from './servidor';
 
 const EXAMENES = [null, 151, 163, 158, 172, 122].map((total, i) => ({ mes: `2026-${String(i + 6).padStart(2, '0')}`, total }));
@@ -199,8 +200,28 @@ describe('el reporte sumado', () => {
     await userEvent.click(boton('Ver el historial'));
     const lista = await screen.findByRole('list', { name: 'Historial' });
     expect(within(lista).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '3 de diciembre, 15:00Ana Ruiz cambió 1.3.2 de vacío a 4', '3 de diciembre, 14:10Carla devolvió la entrega de Ana Ruiz: «Revisa»', '1 de diciembre, 00:00Sistema abrió el mes',
+      '3 de diciembre, 15:00Ana Ruiz cambió «Programados» de vacío a 4', '3 de diciembre, 14:10Carla devolvió la entrega de Ana Ruiz: «Revisa»', '1 de diciembre, 00:00Sistema abrió el mes',
     ]);
+  });
+
+  test.each<[Partial<Movimiento>, string]>([
+    [{ accion: 'ValorCambiado', codigo: '1.3.1', antes: '4', despues: null }, 'Carla cambió «Cesados» de 4 a vacío'],
+    [{ accion: 'Enviada' }, 'Carla envió su entrega'],
+    [{ accion: 'Retirada', medico: 'Luis Soto', motivo: 'Vacaciones' }, 'Carla retiró a Luis Soto: «Vacaciones»'],
+    [{ accion: 'TitularCambiado', medico: 'Luis Soto' }, 'Carla nombró titular a Luis Soto'],
+    [{ accion: 'Cerrado' }, 'Carla cerró el reporte'],
+    [{ accion: 'Reabierto', motivo: 'Faltó un caso' }, 'Carla reabrió el reporte: «Faltó un caso»'],
+  ])('el historial cuenta %o', async (movimiento, texto) => {
+    await abrir('Supervisor', { 'GET reportes/3/historial': [{ cuando: '2026-12-01T05:00:00Z', quien: 'Carla', medico: null, codigo: null, antes: null, despues: null, motivo: null, ...movimiento }] });
+    await userEvent.click(boton('Ver el historial'));
+    expect(await screen.findByRole('list', { name: 'Historial' })).toHaveTextContent(`00:00${texto}`);
+  });
+
+  test('si el historial no llega, lo dice y se puede pedir otra vez', async () => {
+    await abrir('Supervisor', { 'GET reportes/3/historial': new Rechazo(500, '') });
+    await userEvent.click(boton('Ver el historial'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló');
+    expect(boton('Ver el historial')).toBeEnabled();
   });
 
   test('un médico ve la suma, sin acciones ni historial', async () => {
