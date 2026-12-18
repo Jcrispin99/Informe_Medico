@@ -9,17 +9,27 @@ Reporte mensual de salud ocupacional por empresa. El plan completo está en [PLA
 | `src/InfMen.Dominio` | Reglas y datos del negocio. No sabe de web ni de base de datos |
 | `src/InfMen.Api` | API REST, sesión y SQL Server |
 | `tests/InfMen.Pruebas` | Pruebas. Usan SQLite en memoria, no necesitan nada instalado |
-| `herramientas` | Prueba completa contra un SQL Server temporal (necesita Docker) |
+| `herramientas` | Opcional: prueba completa contra un SQL Server temporal |
 
-## Probar sin configurar nada
+Necesitas el SDK de .NET 10 y un SQL Server. El sistema no usa Docker.
 
-Con Docker abierto, esto levanta una base temporal con datos de ejemplo, te muestra la clave de entrada y borra todo al cerrar con Ctrl+C:
+## Primera vez, con tu SQL Server
+
+Estos datos se guardan fuera del proyecto, en los secretos de usuario de .NET. Cambia lo que está en mayúsculas.
 
 ```bash
-herramientas/probar-con-sqlserver.sh --abierta
+dotnet user-secrets set "ConnectionStrings:InfMen" "Server=localhost,1433;Database=InfMen;User Id=sa;Password=TU_CLAVE_SQL;TrustServerCertificate=True" --project src/InfMen.Api
+dotnet user-secrets set "Sesion:Clave" "$(openssl rand -hex 32)" --project src/InfMen.Api
+dotnet user-secrets set "AdminInicial:Nombre" "TU NOMBRE" --project src/InfMen.Api
+dotnet user-secrets set "AdminInicial:Correo" "TU_CORREO" --project src/InfMen.Api
+dotnet user-secrets set "AdminInicial:Clave" "UNA_CLAVE_DE_12_O_MAS" --project src/InfMen.Api
 ```
 
-Deja un usuario de cada rol, octubre de 2026 con una entrega devuelta y el mes pasado abierto, listo para llenar.
+Crea la base, carga los 71 indicadores y el primer administrador. Se puede repetir sin problema:
+
+```bash
+dotnet run --project src/InfMen.Api -- preparar-bd
+```
 
 ## Probar a mano con Scalar
 
@@ -40,30 +50,12 @@ Para recorrer un mes completo, entra con cada persona:
 
 Los ejemplos ya vienen llenos. El RUC se valida con su dígito final, así que uno inventado no pasa; usa `20123456786`.
 
-## Primera vez, con tu SQL Server
-
-Estos datos se guardan fuera del proyecto, en los secretos de usuario de .NET. Cambia lo que está en mayúsculas.
-
-```bash
-dotnet user-secrets set "ConnectionStrings:InfMen" "Server=localhost,1433;Database=InfMen;User Id=sa;Password=TU_CLAVE_SQL;TrustServerCertificate=True" --project src/InfMen.Api
-dotnet user-secrets set "Sesion:Clave" "$(openssl rand -hex 32)" --project src/InfMen.Api
-dotnet user-secrets set "AdminInicial:Nombre" "TU NOMBRE" --project src/InfMen.Api
-dotnet user-secrets set "AdminInicial:Correo" "TU_CORREO" --project src/InfMen.Api
-dotnet user-secrets set "AdminInicial:Clave" "UNA_CLAVE_DE_12_O_MAS" --project src/InfMen.Api
-```
-
-Crea la base, carga los 71 indicadores y el primer administrador. Se puede repetir sin problema:
-
-```bash
-dotnet run --project src/InfMen.Api -- preparar-bd
-```
-
 ## Cada día
 
 ```bash
 dotnet run --project src/InfMen.Api      # API y documentación en http://localhost:5080/scalar
 dotnet test                              # pruebas
-herramientas/probar-con-sqlserver.sh     # prueba completa con SQL Server
+herramientas/probar-con-sqlserver.sh     # opcional, con Docker: prueba completa con SQL Server
 dotnet tool restore                      # una vez, para las pruebas de mutación
 dotnet stryker -m '**/Usuarios/*.cs'     # mutación de una parte; los reportes tardan unos 15 minutos
 ```
@@ -73,6 +65,72 @@ Si cambias las entidades, genera la migración:
 ```bash
 dotnet ef migrations add NOMBRE -p src/InfMen.Api -o Datos/Migraciones
 ```
+
+## Opcional: probar con datos de ejemplo
+
+Es lo único del proyecto que usa Docker, y solo en la computadora de quien programa. Levanta una base temporal con datos de ejemplo, te muestra la clave de entrada y borra todo al cerrar con Ctrl+C:
+
+```bash
+herramientas/probar-con-sqlserver.sh --abierta
+```
+
+Deja un usuario de cada rol, octubre de 2026 con una entrega devuelta y el mes pasado abierto, listo para llenar.
+
+## Instalar en el servidor Windows
+
+No usa Docker: IIS recibe los pedidos y SQL Server guarda los datos. Sirve Windows Server 2016 o más nuevo, de 64 bits. Estos pasos todavía no se han probado en un Windows real.
+
+**1. Preparar el servidor, una sola vez**
+
+1. Ten a mano un SQL Server, en el mismo servidor o en otro.
+2. Activa IIS sin «Publicación WebDAV»: bloquea los pedidos `PUT` y `DELETE`, que la API usa para guardar.
+3. Después de IIS, instala el **Hosting Bundle** de [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 o superior, y reinicia.
+4. En IIS crea el sitio `InfMen` sobre la carpeta `C:\InfMen`, con un certificado HTTPS. Sin HTTPS, las claves viajan a la vista.
+
+**2. Publicar, desde tu computadora**
+
+```bash
+dotnet publish src/InfMen.Api -c Release -r win-x64 --self-contained false -o publish
+```
+
+Copia lo que quedó en `publish` a `C:\InfMen`.
+
+**3. Configurar.** Crea `C:\InfMen\appsettings.Production.json`. Publicar otra vez no lo pisa y git lo ignora.
+
+```json
+{
+  "ConnectionStrings": {
+    "InfMen": "Server=localhost;Database=InfMen;Integrated Security=True;TrustServerCertificate=True"
+  },
+  "Sesion": { "Clave": "PEGA_AQUÍ_EL_RESULTADO_DE: openssl rand -hex 32" },
+  "AdminInicial": { "Nombre": "TU NOMBRE", "Correo": "TU_CORREO", "Clave": "UNA_CLAVE_DE_12_O_MAS" }
+}
+```
+
+- `Integrated Security` entra a SQL Server con la cuenta de Windows, sin escribir una clave. Si SQL Server está en otra máquina sin dominio, usa `User Id` y `Password`.
+- Si tu SQL Server tiene nombre de instancia, va con doble barra: `localhost\\SQLEXPRESS`.
+- Quien lea `Sesion:Clave` puede entrar como cualquiera. Deja leer el archivo solo a los administradores y a `IIS AppPool\InfMen`.
+
+**4. Crear la base.** En PowerShell, con una cuenta que pueda crear bases en SQL Server. Hay que estar dentro de la carpeta para que lea la configuración:
+
+```powershell
+cd C:\InfMen
+.\InfMen.Api.exe preparar-bd
+```
+
+Luego borra `AdminInicial` del archivo y deja que el sitio lea y escriba datos, sin poder cambiar las tablas:
+
+```sql
+CREATE LOGIN [IIS APPPOOL\InfMen] FROM WINDOWS;
+USE InfMen;
+CREATE USER [IIS APPPOOL\InfMen] FOR LOGIN [IIS APPPOOL\InfMen];
+ALTER ROLE db_datareader ADD MEMBER [IIS APPPOOL\InfMen];
+ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
+```
+
+**5. Comprobar.** Abre `https://TU_SITIO/api/catalogo`. Un error 401 es lo correcto: la API responde y pide sesión. Scalar no aparece en el servidor, a propósito.
+
+**Para actualizar:** detén el sitio y su grupo de aplicaciones en IIS, copia la nueva publicación, repite `preparar-bd` y vuelve a iniciarlos.
 
 ## API
 
