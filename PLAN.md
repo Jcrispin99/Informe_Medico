@@ -396,7 +396,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 **Etapa 6. Año y Excel.** P6 y exportación con el formato de I1.
 *Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.
 
-**Etapa 7. Puesta en marcha.** Publicación, copias de seguridad y **un mes en paralelo** con el Excel actual.
+**Etapa 7. Puesta en marcha.** Publicación con HTTPS, límite de intentos al entrar, copias de seguridad y **un mes en paralelo** con el Excel actual.
 *Lista cuando:* los dos dan lo mismo y se deja de usar el Excel.
 
 **Herramientas** [S]: ASP.NET Core (.NET 10), EF Core, SQL Server, React con TypeScript, ClosedXML para Excel y xUnit para pruebas.
