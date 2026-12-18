@@ -87,17 +87,18 @@ public sealed class SesionPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba>
     }
 
     [Theory]
-    [InlineData("", "a@infmen.test", ApiDePrueba.Clave)]
-    [InlineData("Admin", "no es un correo", ApiDePrueba.Clave)]
-    [InlineData("Admin", "a@infmen.test", "11-letras..")]
-    public async Task Un_primer_administrador_mal_configurado_se_rechaza(string nombre, string correo, string clave)
+    [InlineData("", "a@infmen.test", ApiDePrueba.Clave, "nombre")]
+    [InlineData("Admin", "no es un correo", ApiDePrueba.Clave, "no es un correo válido")]
+    [InlineData("Admin", "a@infmen.test", "11-letras..", "al menos 12 caracteres")]
+    public async Task Un_primer_administrador_mal_configurado_se_rechaza_y_dice_por_que(string nombre, string correo, string clave, string mensaje)
     {
         await using var propia = new ApiDePrueba();
         await propia.InitializeAsync();
         await propia.ConBase(db => db.Usuarios.ExecuteDeleteAsync());
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        var error = await Assert.ThrowsAsync<ArgumentException>(
             () => propia.CargarDatosIniciales(new AdminInicial(nombre, correo, clave)));
+        Assert.Contains(mensaje, error.Message);
     }
 
     [Fact]

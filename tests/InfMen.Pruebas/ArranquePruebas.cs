@@ -40,10 +40,17 @@ public sealed class ArranquePruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     [Fact]
     public async Task Un_error_interno_responde_500_sin_revelar_detalles()
     {
-        await using var sinTablas = new ApiDePrueba();
+        await using var propia = new ApiDePrueba();
+        await propia.InitializeAsync();
+        var conSesion = await propia.ClienteDe(ApiDePrueba.Admin.Correo);
+        await propia.ConBase(db => db.Database.ExecuteSqlRawAsync("DROP TABLE Usuarios"));
 
-        var respuesta = await sinTablas.CreateClient().PostAsJsonAsync("/api/sesion", new { correo = "a@infmen.test", clave = "x" });
+        await EsErrorSinDetalles(await propia.CreateClient().PostAsJsonAsync("/api/sesion", new { correo = "a@infmen.test", clave = "x" }));
+        await EsErrorSinDetalles(await conSesion.GetAsync("/api/sesion"));
+    }
 
+    private static async Task EsErrorSinDetalles(HttpResponseMessage respuesta)
+    {
         Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
         Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain("sqlite", await respuesta.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);

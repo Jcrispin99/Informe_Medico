@@ -45,6 +45,8 @@ salida=$(dotnet InfMen.Api.dll 2>&1 || true)
 verificar "sin configurar, dice qué falta" "si" "$(grep -q 'Falta Sesion:Clave' <<<"$salida" && echo si || echo no)"
 
 Sesion__Clave=$(openssl rand -hex 32); export Sesion__Clave
+salida=$(dotnet InfMen.Api.dll preparar-bd 2>&1 || true)
+verificar "sin conexión, dice qué falta" "si" "$(grep -q 'Falta ConnectionStrings:InfMen' <<<"$salida" && echo si || echo no)"
 export ConnectionStrings__InfMen="Server=127.0.0.1,$puerto_sql;Database=InfMen;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
 clave=$(openssl rand -hex 12)
 export AdminInicial__Nombre="Administración" AdminInicial__Correo="admin@infmen.test" AdminInicial__Clave="$clave"
