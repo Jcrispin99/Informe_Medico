@@ -66,7 +66,21 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         await _admin.PostAsJsonAsync("/api/empresas", new { ruc = RucPruebas.Nuevo() }).Rechaza(HttpStatusCode.BadRequest, "razón social");
         await _admin.PostAsJsonAsync("/api/empresas", new { razonSocial = "Sin RUC" }).Rechaza(HttpStatusCode.BadRequest, "RUC");
         await _admin.PostAsJsonAsync("/api/empresas", Datos() with { Correo = "no es correo" }).Rechaza(HttpStatusCode.BadRequest, "correo");
-        await _admin.PostAsJsonAsync("/api/empresas", Datos() with { RazonSocial = new string('x', 201) }).Rechaza(HttpStatusCode.BadRequest, "200");
+    }
+
+    [Fact]
+    public async Task Un_texto_demasiado_largo_se_rechaza_diciendo_cual()
+    {
+        static string De(int largo) => new('x', largo);
+        async Task Falla(EmpresaDatos datos, string mensaje) =>
+            await _admin.PostAsJsonAsync("/api/empresas", datos).Rechaza(HttpStatusCode.BadRequest, mensaje);
+
+        await Falla(Datos() with { RazonSocial = De(201) }, "la razón social admite hasta 200");
+        await Falla(Datos() with { NombreComercial = De(201) }, "el nombre comercial admite hasta 200");
+        await Falla(Datos() with { Direccion = De(301) }, "la dirección admite hasta 300");
+        await Falla(Datos() with { Telefono = De(51) }, "el teléfono admite hasta 50");
+        await Falla(Datos() with { Contacto = De(201) }, "el contacto admite hasta 200");
+        await (await _admin.PostAsJsonAsync("/api/empresas", Datos() with { RazonSocial = De(200) })).Leer<EmpresaDetalle>();
     }
 
     [Fact]
@@ -195,6 +209,21 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     }
 
     [Fact]
+    public async Task Los_medicos_salen_por_nombre_y_luego_por_fecha()
+    {
+        var empresa = (await Crear()).Id;
+        var (zoe, ana) = ((await api.Entrar(Rol.Medico)).Id, (await api.Entrar(Rol.Medico)).Id);
+        await api.ConBase(db => db.Usuarios.Where(u => u.Id == zoe).ExecuteUpdateAsync(c => c.SetProperty(u => u.Nombre, "Zoe")));
+        await api.ConBase(db => db.Usuarios.Where(u => u.Id == ana).ExecuteUpdateAsync(c => c.SetProperty(u => u.Nombre, "Ana")));
+
+        await Asignar(empresa, zoe, Dia(1, 1));
+        await Asignar(empresa, ana, Dia(5, 1));
+        var final = await (await Asignar(empresa, ana, Dia(1, 1), Dia(2, 28))).Leer<EmpresaDetalle>();
+
+        Assert.Equal([("Ana", Dia(1, 1)), ("Ana", Dia(5, 1)), ("Zoe", Dia(1, 1))], final.Medicos.Select(m => (m.Medico.Nombre, m.Desde)));
+    }
+
+    [Fact]
     public async Task Se_corrigen_las_fechas_y_se_quita_una_asignacion()
     {
         var (empresa, _) = await CrearConTitular();
@@ -233,6 +262,23 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     }
 
     [Fact]
+    public async Task Al_corregir_una_orden_se_revisan_las_mismas_reglas()
+    {
+        var (empresa, titular) = await CrearConTitular();
+        var ajeno = (await api.Entrar(Rol.Medico)).Id;
+        await (await Ordenar(empresa.Id, "OS-1", titular, Dia(1, 1), Dia(6, 30))).Leer<EmpresaDetalle>();
+        var segunda = (await (await Ordenar(empresa.Id, "OS-2", titular, Dia(7, 1))).Leer<EmpresaDetalle>()).Ordenes[0];
+        Task<HttpResponseMessage> Corregir(string numero, DateOnly desde, int medico) =>
+            _admin.PutAsJsonAsync($"/api/empresas/{empresa.Id}/ordenes/{segunda.Id}", new OrdenDatos(numero, desde, null, medico));
+
+        await Corregir("OS-2", Dia(6, 30), titular).Rechaza(HttpStatusCode.BadRequest, "se cruzan");
+        await Corregir("OS-1", Dia(7, 1), titular).Rechaza(HttpStatusCode.Conflict, "OS-1");
+        await Corregir("OS-2", Dia(7, 1), ajeno).Rechaza(HttpStatusCode.BadRequest, "titular");
+
+        Assert.Equivalent(segunda, (await (await _admin.GetAsync($"/api/empresas/{empresa.Id}")).Leer<EmpresaDetalle>()).Ordenes[0], strict: true);
+    }
+
+    [Fact]
     public async Task El_numero_de_orden_es_obligatorio_y_no_se_repite_en_la_empresa()
     {
         var (empresa, titular) = await CrearConTitular();
@@ -258,6 +304,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         await _admin.PutAsJsonAsync(asignacion, new AsignacionDatos(null, Dia(1, 1), Dia(6, 29))).Rechaza(HttpStatusCode.BadRequest, "titular");
         await _admin.PutAsJsonAsync(asignacion, new AsignacionDatos(null, Dia(7, 1), null)).Rechaza(HttpStatusCode.BadRequest, "titular");
         Assert.Equal(HttpStatusCode.OK, (await _admin.PutAsJsonAsync(asignacion, new AsignacionDatos(null, Dia(1, 1), Dia(6, 30)))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _admin.PutAsJsonAsync(asignacion, new AsignacionDatos(null, Dia(6, 30), null))).StatusCode);
     }
 
     [Fact]
@@ -282,28 +329,42 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         async Task<EmpresaResumen> Resumen() => (await (await _admin.GetAsync("/api/empresas")).Leer<List<EmpresaResumen>>()).Single(e => e.Id == empresa.Id);
 
         await (await Ordenar(empresa.Id, "VIEJA", titular, Hoy.AddYears(-1), ayer)).Leer<EmpresaDetalle>();
+        await (await Ordenar(empresa.Id, "FUTURA", titular, Hoy.AddDays(1))).Leer<EmpresaDetalle>();
         Assert.Null((await Resumen()).OrdenVigente);
 
-        await (await Ordenar(empresa.Id, "NUEVA", titular, Hoy)).Leer<EmpresaDetalle>();
-        Assert.Equal(new OrdenVigenteDto("NUEVA", "Persona de prueba"), (await Resumen()).OrdenVigente);
+        // Empieza y termina hoy: los dos extremos cuentan.
+        await (await Ordenar(empresa.Id, "DE HOY", titular, Hoy, Hoy)).Leer<EmpresaDetalle>();
+        Assert.Equal(new OrdenVigenteDto("DE HOY", "Persona de prueba"), (await Resumen()).OrdenVigente);
     }
 
-    [Fact]
-    public async Task Dos_cambios_a_la_vez_no_se_pisan()
+    [Theory]
+    [InlineData("orden")]
+    [InlineData("datos")]
+    [InlineData("logo")]
+    public async Task Dos_cambios_a_la_vez_no_se_pisan(string que)
     {
         var (empresa, titular) = await CrearConTitular();
+        await _admin.PutAsync($"/api/empresas/{empresa.Id}/logo", Archivo(Png));
 
         await api.ConBase(async una => await api.ConBase(async otra =>
         {
             var (a, b) = (await Cargar(una), await Cargar(otra));
-            a.AgregarOrden("A", new Periodo(Dia(1, 1), null), titular);
-            b.AgregarOrden("B", new Periodo(Dia(1, 1), null), titular);
+            Cambiar(a, "A");
+            Cambiar(b, "B");
 
             await una.SaveChangesAsync();
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => otra.SaveChangesAsync());
         }));
 
-        Task<Empresa> Cargar(DbContext db) => db.Set<Empresa>().Include(e => e.Ordenes).Include(e => e.Asignaciones).SingleAsync(e => e.Id == empresa.Id);
+        Task<Empresa> Cargar(DbContext db) => db.Set<Empresa>()
+            .Include(e => e.Ordenes).Include(e => e.Asignaciones).Include(e => e.Logo).SingleAsync(e => e.Id == empresa.Id);
+
+        void Cambiar(Empresa e, string valor)
+        {
+            if (que == "orden") e.AgregarOrden(valor, new Periodo(Dia(1, 1), null), titular);
+            else if (que == "datos") e.Corregir(new EmpresaDatos(empresa.Ruc, valor).Leer(), activa: true);
+            else e.PonerLogo([.. Jpg, (byte)valor[0]]);
+        }
     }
 
     // --- Logo
@@ -326,7 +387,12 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
             Assert.Equal(imagen, await guardado.Content.ReadAsByteArrayAsync());
         }
 
-        Assert.True((await (await _admin.GetAsync(ruta.Replace("/logo", ""))).Leer<EmpresaDetalle>()).TieneLogo);
+        var empresa = await (await _admin.GetAsync(ruta.Replace("/logo", ""))).Leer<EmpresaDetalle>();
+        var sinLogo = await Crear();
+        var lista = await (await _admin.GetAsync("/api/empresas")).Leer<List<EmpresaResumen>>();
+        Assert.True(empresa.TieneLogo);
+        Assert.True(lista.Single(e => e.Id == empresa.Id).TieneLogo);
+        Assert.False(lista.Single(e => e.Id == sinLogo.Id).TieneLogo);
     }
 
     [Fact]

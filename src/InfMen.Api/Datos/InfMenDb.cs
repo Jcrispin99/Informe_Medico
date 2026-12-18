@@ -56,9 +56,6 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
             e.Property(x => x.Telefono).HasMaxLength(Empresa.LargoTelefono);
             e.Property(x => x.Contacto).HasMaxLength(Empresa.LargoNombre);
             e.Property(x => x.Version).IsConcurrencyToken();
-            e.HasOne(x => x.Logo).WithOne().HasForeignKey<Logo>(l => l.EmpresaId);
-            e.HasMany(x => x.Ordenes).WithOne().HasForeignKey(o => o.EmpresaId);
-            e.HasMany(x => x.Asignaciones).WithOne().HasForeignKey(a => a.EmpresaId);
         });
 
         // En tabla aparte, para no traer la imagen al listar empresas.

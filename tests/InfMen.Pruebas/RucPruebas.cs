@@ -28,16 +28,16 @@ public sealed class RucPruebas
     public void Acepta_los_validos(string texto) => Assert.Equal(texto.Trim(), Ruc.Crear(texto).Valor);
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("2013131295")]
-    [InlineData("201313129555")]
-    [InlineData("2013131295a")]
-    [InlineData("20131312956")] // último dígito cambiado
-    [InlineData("20131321955")] // dos dígitos invertidos
-    [InlineData("٢٠١٣١٣١٢٩٥٥")] // dígitos que no son 0-9
-    public void Rechaza_los_mal_escritos(string? texto) =>
-        Assert.Contains("RUC", Assert.Throws<ReglaIncumplidaException>(() => Ruc.Crear(texto)).Message);
+    [InlineData(null, "11 dígitos")]
+    [InlineData("", "11 dígitos")]
+    [InlineData("2013131295", "11 dígitos")]
+    [InlineData("201313129555", "11 dígitos")]
+    [InlineData("2013a312955", "11 dígitos")]
+    [InlineData("٢٠١٣١٣١٢٩٥٥", "11 dígitos")] // dígitos que no son 0-9
+    [InlineData("20131312956", "no es válido")] // último dígito cambiado
+    [InlineData("20131321955", "no es válido")] // dos dígitos invertidos
+    public void Rechaza_los_mal_escritos_y_dice_por_que(string? texto, string mensaje) =>
+        Assert.Contains(mensaje, Assert.Throws<ReglaIncumplidaException>(() => Ruc.Crear(texto)).Message);
 
     [Fact]
     public void Cada_numero_tiene_un_solo_digito_final_valido()

@@ -60,6 +60,7 @@ public sealed class UsuariosPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         await Falla(Medico() with { Clave = "corta" }, "12 caracteres");
         await Falla(Medico() with { Clave = null }, "12 caracteres");
         await Falla(Medico() with { Rol = Rol.Supervisor }, "colegiatura");
+        await Falla(Medico() with { Colegiatura = new string('1', 21) }, "la colegiatura admite hasta 20");
         await Falla(new { nombre = "X", correo = CorreoNuevo(), rol = 2, clave = ApiDePrueba.Clave }, "formato");
         await Falla(new { nombre = "X", correo = CorreoNuevo(), rol = "Dios", clave = ApiDePrueba.Clave }, "formato");
     }
@@ -81,6 +82,8 @@ public sealed class UsuariosPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         var corregido = await (await _admin.PutAsJsonAsync($"/api/usuarios/{usuario.Id}", new UsuarioCambios("Ana R.", correo, null, true))).Leer<UsuarioDetalle>();
         Assert.Equal(new UsuarioDetalle(usuario.Id, "Ana R.", correo, Rol.Medico, null, true), corregido);
+        Assert.Contains(corregido, await (await _admin.GetAsync("/api/usuarios")).Leer<List<UsuarioDetalle>>());
+        Assert.Equal(HttpStatusCode.OK, (await Entrar(correo, ApiDePrueba.Clave)).StatusCode);
 
         await _admin.PutAsJsonAsync($"/api/usuarios/{usuario.Id}", new UsuarioCambios("Ana R.", correo, null, false));
         await Entrar(correo, ApiDePrueba.Clave).Rechaza(HttpStatusCode.Unauthorized);
