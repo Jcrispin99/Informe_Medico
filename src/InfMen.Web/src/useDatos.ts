@@ -25,3 +25,25 @@ export function useDatos<T>(pedir: () => Promise<T>, segun: DependencyList) {
 
   return { datos, error, poner: setDatos, recargar: useCallback(() => setVez((v) => v + 1), []) };
 }
+
+/** Un cambio que alguien pide con un botón: mientras dura está ocupado y, si falla, deja el motivo a la vista. */
+export function useAccion() {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+
+  /** Verdadero si salió bien. */
+  async function hacer(accion: () => Promise<void>) {
+    setOcupado(true);
+    try {
+      await accion();
+      setError('');
+      return true;
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return { ocupado, error, hacer, olvidarError: () => setError('') };
+}

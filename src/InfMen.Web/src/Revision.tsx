@@ -3,7 +3,7 @@ import { momento } from './fechas';
 import { enFrase, nombresDe } from './hoja';
 import { useSesion } from './sesion';
 import type { Avance, Reporte, Seccion } from './tipos';
-import { mensajeDe } from './useDatos';
+import { useAccion } from './useDatos';
 
 const LARGO_MOTIVO = 500;
 
@@ -43,25 +43,16 @@ interface Datos { catalogo: Seccion[]; reporte: Reporte; completa?: boolean; alC
 export function Revision({ catalogo, reporte, completa = false, alCambiar }: Datos) {
   const { api, usuario } = useSesion();
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState('');
+  const { ocupado, error, hacer, olvidarError } = useAccion();
   const decide = usuario.rol === 'Supervisor';
   const puede = decide && !pregunta;
   const cerrado = reporte.estado === 'Cerrado';
   const ruta = `reportes/${reporte.id}`;
 
-  async function hacer(accion: Promise<Reporte>) {
-    setOcupado(true);
-    try {
-      alCambiar(await accion);
-      setPregunta(null);
-      setError('');
-    } catch (fallo) {
-      setError(mensajeDe(fallo));
-    } finally {
-      setOcupado(false);
-    }
-  }
+  const decidir = (accion: () => Promise<Reporte>) => void hacer(async () => {
+    alCambiar(await accion());
+    setPregunta(null);
+  });
 
   function acciones(a: Avance): Accion[] {
     if (!decide || cerrado) return [];
@@ -81,17 +72,17 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
   return (
     <div className="revision">
       {reporte.entregas.map((a) => (
-        <div key={a.id} className="medico">
+        <div key={a.id} className="renglon">
           <span><strong>{a.medico.nombre}</strong>{a.esTitular && ', titular'}<small>{comoVa(a)}</small></span>
-          {acciones(a).map(({ boton, aQuien, pregunta: p }) => <button type="button" key={boton} className="boton" aria-label={`${boton} ${aQuien}`} onClick={() => { setError(''); setPregunta(p); }}>{boton}</button>)}
+          {acciones(a).map(({ boton, aQuien, pregunta: p }) => <button type="button" key={boton} className="boton" aria-label={`${boton} ${aQuien}`} onClick={() => { olvidarError(); setPregunta(p); }}>{boton}</button>)}
         </div>
       ))}
       {reporte.avisos.map((a) => <p key={a.regla} className="atento">{[a.mensaje, enFrase('Mira', nombresDe(catalogo, a.codigos)), ...a.explicaciones.map((e) => `${e.medico} explica: «${e.texto}»`)].join(' ')}</p>)}
       {reporte.cerradoPor && reporte.cerradoEl && <p className="suave">Lo cerró {reporte.cerradoPor} el {momento(reporte.cerradoEl)}.</p>}
-      {pregunta && <PedirMotivo key={pregunta.texto} pregunta={pregunta} ocupado={ocupado} alConfirmar={(motivo) => void hacer(pregunta.hacer(motivo))} alCancelar={() => setPregunta(null)} />}
+      {pregunta && <PedirMotivo key={pregunta.texto} pregunta={pregunta} ocupado={ocupado} alConfirmar={(motivo) => decidir(() => pregunta.hacer(motivo))} alCancelar={() => setPregunta(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
       <div className="botones">
-        {puede && reporte.estado === 'EnRevision' && <button type="button" className="boton principal" disabled={ocupado} onClick={() => void hacer(api.mandar('POST', `${ruta}/cerrar`))}>Cerrar el reporte</button>}
+        {puede && reporte.estado === 'EnRevision' && <button type="button" className="boton principal" disabled={ocupado} onClick={() => decidir(() => api.mandar('POST', `${ruta}/cerrar`))}>Cerrar el reporte</button>}
         {puede && cerrado && <button type="button" className="boton" onClick={() => setPregunta({ texto: '¿Por qué hay que reabrirlo?', boton: 'Reabrir', hacer: (motivo) => api.mandar('POST', `${ruta}/reabrir`, { motivo }) })}>Reabrir</button>}
         {!completa && <a className="suelto" href={`#/reporte/${reporte.id}`}>Ver el reporte completo</a>}
       </div>

@@ -7,6 +7,7 @@ export type Metodo = 'POST' | 'PUT' | 'DELETE';
 export interface Api {
   leer<T>(ruta: string): Promise<T>;
   mandar<T>(metodo: Metodo, ruta: string, datos?: unknown): Promise<T>;
+  subir(ruta: string, archivo: File): Promise<void>;
   /** Nulo si no existe. */
   imagen(ruta: string): Promise<Blob | null>;
 }
@@ -41,6 +42,11 @@ export function crearApi(token?: string, alVencer?: () => void): Api {
     leer: async (ruta) => json(await pedir(ruta, { method: 'GET', headers: sesion })),
     mandar: async (metodo, ruta, datos) =>
       json(await pedir(ruta, { method: metodo, body: JSON.stringify(datos ?? {}), headers: { ...sesion, 'Content-Type': 'application/json' } })),
+    subir: async (ruta, archivo) => {
+      const cuerpo = new FormData();
+      cuerpo.append('archivo', archivo);
+      await pedir(ruta, { method: 'PUT', body: cuerpo, headers: sesion });
+    },
     imagen: (ruta) =>
       pedir(ruta, { method: 'GET', headers: sesion }).then((r) => r.blob(), (error: unknown) => {
         if (error instanceof ErrorApi && error.estado === 404) return null;

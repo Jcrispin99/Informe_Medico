@@ -10,6 +10,18 @@ export interface Sesion { token: string; vence: string; usuario: Usuario }
 export interface Indicador { codigo: string; nombre: string; unidad: string; llena: 'CadaMedico' | 'Titular'; pideDetalle: boolean; queContar: string }
 export interface Seccion { numero: number; nombre: string; indicadores: Indicador[] }
 
+export interface Medico { id: number; nombre: string; activo: boolean }
+export interface EmpresaResumen {
+  id: number; ruc: string; razonSocial: string; nombreComercial: string | null; activa: boolean; tieneLogo: boolean; ordenVigente: { numero: string; titular: string } | null;
+}
+export interface Orden { id: number; numero: string; fechaContratacion: string; fechaFin: string | null; titular: Medico }
+export interface Asignacion { id: number; medico: Medico; desde: string; hasta: string | null }
+export interface Empresa {
+  id: number; ruc: string; razonSocial: string; nombreComercial: string | null; direccion: string | null; correo: string | null; telefono: string | null; contacto: string | null;
+  activa: boolean; tieneLogo: boolean; ordenes: Orden[]; medicos: Asignacion[];
+}
+export interface Cuenta { id: number; nombre: string; correo: string; rol: Rol; colegiatura: string | null; activo: boolean }
+
 export interface EmpresaBreve { id: number; razonSocial: string }
 
 export interface EntregaResumen {
@@ -23,7 +35,7 @@ export interface Entrega extends EntregaResumen { valores: Valor[]; avisos: Avis
 export interface ValorNuevo { codigo: string; cantidad: number | null; detalle: string | null }
 
 export interface Avance {
-  id: number; medico: { id: number; nombre: string; activo: boolean }; esTitular: boolean; estado: EstadoEntrega;
+  id: number; medico: Medico; esTitular: boolean; estado: EstadoEntrega;
   llenos: number; total: number; enviadaEl: string | null; observacion: string | null;
 }
 export interface ReporteResumen { id: number; empresa: EmpresaBreve; estado: EstadoReporte; entregas: Avance[] }

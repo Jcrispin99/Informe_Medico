@@ -14,15 +14,22 @@ export const tramosDe = (secciones: Avance[], actual: number, elegir: (i: number
     id: s.numero, tono: s.conAviso ? 'ambar' : 'hielo', parte: (s.total - s.faltan) / s.total, icono: ICONOS[s.numero] ?? '', esta: i === actual, elegir: () => elegir(i),
   }));
 
-/** Las secciones del catálogo, con lo que le falta a cada una. */
-export function Secciones({ secciones, actual, elegir }: { secciones: Avance[]; actual: number; elegir: (i: number) => void }) {
+interface PorElegir { actual: number; elegir: (i: number) => void }
+
+/** La lista que acompaña al anillo: un botón por tramo y, al lado, cómo va. */
+export function Indice({ nombre, puntos, actual, elegir }: PorElegir & { nombre: string; puntos: { nombre: string; nota: string; atento: boolean }[] }) {
   return (
-    <nav aria-label="Secciones" className="secciones">
-      {secciones.map((s, i) => (
-        <button type="button" key={s.numero} aria-current={i === actual} onClick={() => elegir(i)}>
-          <span>{s.nombre}</span><small className={s.conAviso || s.faltan ? 'atento' : undefined}>{nota(s)}</small>
+    <nav aria-label={nombre} className="secciones">
+      {puntos.map((p, i) => (
+        <button type="button" key={p.nombre} aria-current={i === actual} onClick={() => elegir(i)}>
+          <span>{p.nombre}</span><small className={p.atento ? 'atento' : undefined}>{p.nota}</small>
         </button>
       ))}
     </nav>
   );
+}
+
+/** Las secciones del catálogo, con lo que le falta a cada una. */
+export function Secciones({ secciones, ...elegible }: PorElegir & { secciones: Avance[] }) {
+  return <Indice nombre="Secciones" puntos={secciones.map((s) => ({ nombre: s.nombre, nota: nota(s), atento: s.conAviso || s.faltan > 0 }))} {...elegible} />;
 }

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Avance, Entrega, EntregaResumen, Indicador, Reporte, Rol, Seccion, Sesion, Tablero } from '../src/tipos';
+import type { Avance, Cuenta, Empresa, EmpresaResumen, Entrega, EntregaResumen, Indicador, Reporte, Rol, Seccion, Sesion, Tablero } from '../src/tipos';
 
 /** Lo que responde la API a «MÉTODO ruta»: los datos, o una función que los calcula. */
 type Rutas = Record<string, unknown>;
@@ -11,7 +11,8 @@ export function servidor(rutas: Rutas) {
   const pedidos: [ruta: string, datos: unknown][] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opciones) => {
     const ruta = `${opciones?.method} ${String(url).replace('/api/', '')}`;
-    const datos = opciones?.body ? (JSON.parse(String(opciones.body)) as unknown) : undefined;
+    const cuerpo = opciones?.body;
+    const datos = cuerpo instanceof FormData ? Object.fromEntries(cuerpo) : cuerpo ? (JSON.parse(String(cuerpo)) as unknown) : undefined;
     if (opciones?.method !== 'GET') pedidos.push([ruta, datos]);
     const respuesta = rutas[ruta] instanceof Function ? await (rutas[ruta] as (d: unknown) => unknown)(datos) : rutas[ruta];
     if (respuesta === undefined) return new Response('{}', { status: 404 });
@@ -63,3 +64,14 @@ export const tablero = (cambios: Partial<Tablero> = {}): Tablero => ({
     { id: 5, empresa: { id: 3, razonSocial: 'Textiles del Centro' }, estado: 'Cerrado', entregas: [avance()] },
   ], ...cambios,
 });
+
+const ANA = { id: 20, nombre: 'Ana Ruiz', activo: true };
+export const enLista = (cambios: Partial<EmpresaResumen> = {}): EmpresaResumen => ({
+  id: 1, ruc: '20123456786', razonSocial: 'Minera Ejemplo S.A.C.', nombreComercial: null, activa: true, tieneLogo: false, ordenVigente: { numero: 'OS-15', titular: 'Ana Ruiz' }, ...cambios,
+});
+export const empresa = (cambios: Partial<Empresa> = {}): Empresa => ({
+  id: 1, ruc: '20123456786', razonSocial: 'Minera Ejemplo S.A.C.', nombreComercial: null, direccion: 'Av. Uno 123', correo: null, telefono: null, contacto: null, activa: true, tieneLogo: false,
+  medicos: [{ id: 50, medico: ANA, desde: '2026-01-01', hasta: null }],
+  ordenes: [{ id: 60, numero: 'OS-15', fechaContratacion: '2026-01-01', fechaFin: null, titular: ANA }], ...cambios,
+});
+export const cuenta = (cambios: Partial<Cuenta> = {}): Cuenta => ({ ...ANA, correo: 'ana@infmen.test', rol: 'Medico', colegiatura: 'CMP-1', ...cambios });

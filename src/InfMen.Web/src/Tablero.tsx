@@ -43,6 +43,7 @@ export function Tablero({ mes }: { mes: string }) {
   if (!datos) return <Esperando error={error} recargar={recargar} />;
 
   const decide = usuario.rol === 'Supervisor';
+  const administra = usuario.rol === 'Administrador';
   const lista = renglones(datos);
   const cerradas = datos.reportes.filter((r) => r.estado === 'Cerrado').length;
   const porAbrir = datos.sinReporte.filter((s) => s.tieneOrden).length;
@@ -62,6 +63,7 @@ export function Tablero({ mes }: { mes: string }) {
     >
       <h1>{titular(lista.length, datos.reportes.filter((r) => r.estado === 'EnRevision').length, decide)}</h1>
       {lista.length === 0 && <p>Cada empresa con su orden de servicio aparecerá aquí en cuanto se cargue.</p>}
+      {lista.length === 0 && administra && <div className="botones"><a className="boton principal" href="#/empresas/nueva">Agregar la primera empresa</a></div>}
       {decide && porAbrir > 0 && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
       {falloAlAbrir && <p role="alert" className="error">{falloAlAbrir}</p>}
       <ul className="lista">
@@ -69,7 +71,7 @@ export function Tablero({ mes }: { mes: string }) {
           <li key={empresa.id} className={empresa.id === elegida ? 'abierta' : undefined}>
             <Fila tono={tono} nombre={empresa.razonSocial} texto={texto} abierta={empresa.id === elegida} alElegir={() => alternar(empresa.id)} />
             {empresa.id === elegida && (
-              <div className="dentro"><Logo empresa={empresa} />{reporte ? <Detalle id={reporte.id} alCambiar={recargar} /> : <p className="suave">{motivo}</p>}</div>
+              <div className="dentro"><Logo empresa={empresa} />{reporte ? <Detalle id={reporte.id} alCambiar={recargar} /> : <p className="suave">{motivo}</p>}{administra && <a className="suelto" href={`#/empresas/${empresa.id}`}>Ver la ficha de la empresa</a>}</div>
             )}
           </li>
         ))}

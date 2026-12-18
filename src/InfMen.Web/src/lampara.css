@@ -26,7 +26,7 @@ p { margin: 0; }
 small { font-size: 15px; color: var(--suave); }
 a { color: var(--ambar); }
 a:hover { color: var(--ambar-claro); }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled, input:disabled, textarea:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px; }
@@ -50,6 +50,9 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
 .cabecera a:not(.marca), .cabecera .enlace { display: inline-flex; align-items: center; min-height: 44px; }
 .marca { margin-right: auto; display: inline-flex; align-items: center; min-height: 44px; font: 800 22px var(--titulos); color: var(--texto); text-decoration: none; }
 .marca:hover { color: var(--ambar-claro); }
+.lugares { display: flex; flex-wrap: wrap; gap: 0 20px; margin-right: auto; }
+.lugares [aria-current] { color: var(--texto); font-weight: 700; text-decoration-color: var(--ambar); text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.cabecera:has(.lugares) .marca { margin-right: 12px; }
 .lado { flex: 1 1 480px; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: 28px; }
 .lado:empty { display: none; }
 .trabajo { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
@@ -122,10 +125,12 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
 .fila-estado.ambar { color: var(--ambar-claro); }
 .nota { padding: 0 20px 14px 50px; color: var(--ambar-claro); }
 .dentro { padding: 2px 20px 22px 50px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.lista .parte { padding: 14px 0; display: flex; flex-direction: column; gap: 16px; }
 .dentro .revision { width: 100%; gap: 16px; }
-.medico { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.medico > span { flex: 1 1 240px; }
-.medico small { display: block; }
+/* Una parte con sus botones a la derecha. */
+.renglon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.renglon > span { flex: 1 1 240px; }
+.renglon small { display: block; }
 
 /* --- Botones y campos */
 
@@ -147,8 +152,11 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
 .formulario label { font-weight: 600; }
 .formulario .botones, .formulario > .boton { margin-top: 8px; }
 .formulario > .boton { align-self: flex-start; }
-.formulario input, .formulario textarea, .detalle { width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 12px; background: var(--noche); }
+.formulario input, .formulario select, .formulario textarea, .detalle { width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--borde); border-radius: 12px; background: var(--noche); }
 .formulario input { margin-bottom: 10px; }
+.casilla { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.casilla input { margin-bottom: 0; }
+.formulario ::file-selector-button { min-height: 30px; margin-right: 14px; padding: 0 14px; border: 1px solid var(--borde); border-radius: 999px; background: transparent; color: var(--texto); font: inherit; }
 textarea { resize: vertical; }
 
 .campo { border-top: 1px solid var(--linea); padding: 9px 0; display: flex; flex-direction: column; gap: 10px; }
