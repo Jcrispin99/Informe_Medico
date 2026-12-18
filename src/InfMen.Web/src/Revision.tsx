@@ -1,0 +1,92 @@
+import { type FormEvent, useState } from 'react';
+import { momento } from './fechas';
+import { useSesion } from './sesion';
+import type { Avance, Reporte } from './tipos';
+import { mensajeDe } from './useDatos';
+
+const LARGO_MOTIVO = 500;
+
+function comoVa(a: Avance) {
+  const lleva = a.llenos ? `Lleva ${a.llenos} de ${a.total}.` : 'Sin empezar.';
+  switch (a.estado) {
+    case 'Enviada': return a.enviadaEl ? `Envió el ${momento(a.enviadaEl)}` : 'Enviada';
+    case 'Devuelta': return `Devuelta: «${a.observacion}». ${lleva}`;
+    case 'Retirada': return `Fuera de este mes: «${a.observacion}»`;
+    case 'Borrador': return lleva;
+  }
+}
+
+/** Una decisión que necesita un motivo antes de hacerse. */
+interface Pregunta { texto: string; boton: string; hacer: (motivo: string) => Promise<Reporte> }
+interface Accion { boton: string; aQuien: string; pregunta: Pregunta }
+
+interface Datos { reporte: Reporte; completa?: boolean; alCambiar: (reporte: Reporte) => void }
+
+/** Los médicos, los avisos y lo que el supervisor puede decidir. Se usa en el inicio y en el reporte completo. */
+export function Revision({ reporte, completa = false, alCambiar }: Datos) {
+  const { api, usuario } = useSesion();
+  const [pregunta, setPregunta] = useState<Pregunta | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const decide = usuario.rol === 'Supervisor';
+  const cerrado = reporte.estado === 'Cerrado';
+  const ruta = `reportes/${reporte.id}`;
+
+  async function hacer(accion: Promise<Reporte>) {
+    setOcupado(true);
+    try {
+      alCambiar(await accion);
+      setPregunta(null);
+      setError('');
+    } catch (fallo) {
+      setError(mensajeDe(fallo));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  const confirmar = (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (pregunta) void hacer(pregunta.hacer(String(new FormData(evento.currentTarget).get('motivo'))));
+  };
+
+  function acciones(a: Avance): Accion[] {
+    if (!decide || cerrado) return [];
+    const { nombre, id: medicoId } = a.medico;
+    const sobreLaEntrega = (que: string) => (motivo: string) => api.mandar<Reporte>('POST', `${ruta}/entregas/${a.id}/${que}`, { motivo });
+    const devolver = { boton: 'Devolver', aQuien: `a ${nombre}`, pregunta: { texto: `¿Qué debe corregir ${nombre}?`, boton: 'Devolver', hacer: sobreLaEntrega('devolver') } };
+    const incluir = { boton: 'Volver a incluir', aQuien: `a ${nombre}`, pregunta: { texto: `¿Qué debe hacer ${nombre} ahora?`, boton: 'Volver a incluir', hacer: sobreLaEntrega('devolver') } };
+    const retirar = { boton: 'Retirar', aQuien: `a ${nombre}`, pregunta: { texto: `¿Por qué ${nombre} no participa este mes?`, boton: 'Retirar', hacer: sobreLaEntrega('retirar') } };
+    const nombrar = {
+      boton: 'Hacer titular', aQuien: `a ${nombre}`,
+      pregunta: { texto: `¿Por qué ${nombre} será titular este mes?`, boton: 'Hacer titular', hacer: (motivo: string) => api.mandar<Reporte>('PUT', `${ruta}/titular`, { medicoId, motivo }) },
+    };
+    if (a.estado === 'Retirada') return completa ? [incluir] : [];
+    return [...(a.estado === 'Enviada' ? [devolver] : []), ...(completa && !a.esTitular ? [retirar, nombrar] : [])];
+  }
+
+  return (
+    <div className="revision">
+      {reporte.entregas.map((a) => (
+        <div key={a.id} className="medico">
+          <span><strong>{a.medico.nombre}</strong>{a.esTitular && ', titular'}<small>{comoVa(a)}</small></span>
+          {acciones(a).map(({ boton, aQuien, pregunta: p }) => <button type="button" key={boton} className="boton" aria-label={`${boton} ${aQuien}`} onClick={() => { setError(''); setPregunta(p); }}>{boton}</button>)}
+        </div>
+      ))}
+      {reporte.avisos.map((a) => <p key={a.regla} className="atento">{a.mensaje} {a.explicaciones.map((e) => `${e.medico} explica: «${e.texto}».`).join(' ')}</p>)}
+      {reporte.cerradoPor && reporte.cerradoEl && <p className="suave">Lo cerró {reporte.cerradoPor} el {momento(reporte.cerradoEl)}.</p>}
+      {pregunta && (
+        <form key={pregunta.texto} className="formulario" onSubmit={confirmar}>
+          <label htmlFor="motivo">{pregunta.texto}</label>
+          <textarea id="motivo" name="motivo" rows={2} required maxLength={LARGO_MOTIVO} autoFocus />
+          <div className="botones"><button className="boton claro" disabled={ocupado}>{pregunta.boton}</button><button type="button" className="enlace" onClick={() => setPregunta(null)}>Cancelar</button></div>
+        </form>
+      )}
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="botones">
+        {decide && !pregunta && reporte.estado === 'EnRevision' && <button type="button" className="boton principal" disabled={ocupado} onClick={() => void hacer(api.mandar('POST', `${ruta}/cerrar`))}>Cerrar el reporte</button>}
+        {decide && !pregunta && cerrado && <button type="button" className="boton" onClick={() => setPregunta({ texto: '¿Por qué hay que reabrirlo?', boton: 'Reabrir', hacer: (motivo) => api.mandar('POST', `${ruta}/reabrir`, { motivo }) })}>Reabrir</button>}
+        {!completa && <a href={`#/reporte/${reporte.id}`}>Ver el reporte completo</a>}
+      </div>
+    </div>
+  );
+}

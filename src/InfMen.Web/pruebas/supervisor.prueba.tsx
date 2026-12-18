@@ -1,0 +1,203 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import { App } from '../src/App';
+import { avance, CATALOGO, entrarComo, LUIS, Rechazo, reporte, servidor, tablero } from './servidor';
+
+const EXAMENES = [null, 151, 163, 158, 172, 122].map((total, i) => ({ mes: `2026-${String(i + 6).padStart(2, '0')}`, total }));
+const API = { 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': EXAMENES, 'GET reportes/3': reporte(), 'GET catalogo': CATALOGO };
+const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
+const empresa = (nombre: string | RegExp) => screen.findByRole('button', { name: nombre });
+
+describe('el inicio del supervisor', () => {
+  test('dice cuántas esperan su revisión y cómo va cada empresa', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: false, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minera Ejemplo S.A.C.Por revisar', 'Pesquera Bahía AzulEspera a 2 médicos', 'Textiles del CentroCerrada', 'Servicios LimaSin orden']);
+    expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/3');
+    expect(screen.queryByRole('button', { name: /^Abrir/ })).toBeNull();
+  });
+
+  test('una empresa sin orden explica por qué no tiene reporte', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: false, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/Servicios Lima/));
+    expect(screen.getByText('No tiene orden de servicio en ese mes.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'No queda nada por revisar' })).toBeVisible();
+  });
+
+  test('abre el mes para las empresas que faltan', async () => {
+    entrarComo('Supervisor');
+    const pedidos = servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 1, razonSocial: 'Minera', tieneOrden: true, motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero() });
+    render(<App />);
+    await userEvent.click(await empresa('Abrir noviembre'));
+    expect(await empresa(/Minera Ejemplo/)).toBeVisible();
+    expect(pedidos).toEqual([['POST reportes/abrir', { mes: '2026-11' }]]);
+  });
+
+  test('al elegir una empresa muestra a sus médicos, los avisos y qué explicaron', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes/3': reporte({ avisos: [{ regla: 'A1', mensaje: 'Hay más programados que cesados.', codigos: ['1.3.2'], explicaciones: [{ medico: 'Ana Ruiz', texto: 'Se citó a cesados de octubre' }] }] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/Minera/));
+    expect(await empresa(/Minera/)).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/Ana Ruiz explica: «Se citó a cesados de octubre»/)).toBeVisible();
+    expect(screen.getAllByText('Envió el 3 de diciembre, 14:10')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Ver el reporte completo' })).toHaveAttribute('href', '#/reporte/3');
+    await userEvent.click(await empresa(/Minera/));
+    expect(screen.queryByText(/Ana Ruiz explica/)).toBeNull();
+  });
+
+  test('devuelve una entrega con un motivo', async () => {
+    entrarComo('Supervisor');
+    const pedidos = servidor({ ...API, 'POST reportes/3/entregas/8/devolver': reporte({ estado: 'Abierto', entregas: [avance(), { ...LUIS, estado: 'Devuelta', observacion: 'Revisa los aptos' }] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/Minera/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Devolver a Luis Soto' }));
+    const motivo = screen.getByRole('textbox', { name: '¿Qué debe corregir Luis Soto?' });
+    expect(motivo).toHaveFocus();
+    await userEvent.type(motivo, 'Revisa los aptos');
+    await userEvent.click(boton('Devolver'));
+    expect(await screen.findByText('Devuelta: «Revisa los aptos». Lleva 2 de 3.')).toBeVisible();
+    expect(pedidos).toEqual([['POST reportes/3/entregas/8/devolver', { motivo: 'Revisa los aptos' }]]);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cerrar el reporte' })).toBeNull();
+  });
+
+  test('cierra, y la lista se pone al día', async () => {
+    entrarComo('Supervisor');
+    let cerrado = false;
+    const [minera, ...demas] = tablero().reportes;
+    servidor({
+      ...API, 'GET reportes': () => tablero({ reportes: [{ ...minera!, estado: cerrado ? 'Cerrado' : 'EnRevision' }, ...demas] }),
+      'POST reportes/3/cerrar': () => { cerrado = true; return reporte({ estado: 'Cerrado', cerradoPor: 'Carla Mendoza', cerradoEl: '2026-12-04T15:00:00Z' }); },
+    });
+    render(<App />);
+    await userEvent.click(await empresa(/Minera/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar el reporte' }));
+    expect(await screen.findByText('Lo cerró Carla Mendoza el 4 de diciembre, 10:00.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'No queda nada por revisar' })).toBeVisible();
+    expect(boton('Reabrir')).toBeVisible();
+  });
+
+  test('si algo no se puede, dice por qué y sigue ahí', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'POST reportes/3/cerrar': new Rechazo(409, 'Otra persona cambió estos datos.') });
+    render(<App />);
+    await userEvent.click(await empresa(/Minera/));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar el reporte' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Otra persona cambió estos datos.');
+    expect(boton('Cerrar el reporte')).toBeEnabled();
+  });
+
+  test('cambia de mes, pero no pasa del que toca reportar', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes?mes=2026-10': tablero({ mes: '2026-10', reportes: [] }), 'GET reportes/examenes?hasta=2026-10': [] });
+    render(<App />);
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver octubre' }));
+    expect(await screen.findByText('octubre de 2026')).toBeVisible();
+    expect(location.hash).toBe('#/mes/2026-10');
+    expect(screen.getByRole('link', { name: 'Ver noviembre' })).toBeVisible();
+  });
+
+  test('el gráfico dice el último mes y el que se toque; un mes sin datos no es cero', async () => {
+    entrarComo('Supervisor');
+    servidor(API);
+    render(<App />);
+    expect(await screen.findByText('122 en noviembre')).toBeVisible();
+    await userEvent.click(boton('163 exámenes en agosto'));
+    expect(screen.getByText('163 en agosto')).toBeVisible();
+    await userEvent.click(boton('Sin datos en junio'));
+    expect(screen.getByText('Sin datos en junio')).toBeVisible();
+  });
+
+  test('administración mira, pero no decide', async () => {
+    entrarComo('Administrador');
+    servidor(API);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: '1 empresa por revisar' })).toBeVisible();
+    await userEvent.click(await empresa(/Minera/));
+    expect(await screen.findByRole('link', { name: 'Ver el reporte completo' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Devolver|Cerrar el reporte/ })).toBeNull();
+  });
+});
+
+describe('el reporte sumado', () => {
+  const abrir = async (rol: 'Supervisor' | 'Medico', rutas = {}) => {
+    entrarComo(rol);
+    location.hash = '/reporte/3';
+    const pedidos = servidor({ ...API, ...rutas });
+    render(<App />);
+    await screen.findByRole('table');
+    return pedidos;
+  };
+  const filas = () => screen.getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent));
+  const seccion = (nombre: RegExp) => within(screen.getByRole('navigation', { name: 'Secciones' })).getByRole('button', { name: nombre });
+
+  test('muestra lo que puso cada médico y la suma; lo vacío no es cero', async () => {
+    await abrir('Supervisor');
+    expect(filas()).toEqual([['Indicador', 'Ana Ruiz', 'Luis Soto', 'Total'], ['Total de trabajadores', '1,208', '—', '1,208']]);
+    await userEvent.click(seccion(/Exámenes/));
+    expect(filas().slice(1)).toEqual([['Cesados', '10', '15', '25'], ['Programados', '—', '—', '—']]);
+    expect(seccion(/Exámenes/)).toHaveTextContent('Falta 1');
+    await userEvent.click(seccion(/Capacitaciones/));
+    expect(filas()[1]?.[0]).toBe('Otros temasLuis Soto: «Señalización»');
+    expect(screen.getByText('66.7 %')).toBeVisible();
+    expect(screen.getByText('Total de días').nextSibling).toHaveTextContent('—');
+  });
+
+  test('con un solo médico no repite la columna', async () => {
+    await abrir('Supervisor', { 'GET reportes/3': reporte({ entregas: [avance(), { ...LUIS, estado: 'Retirada', observacion: 'De vacaciones' }] }) });
+    expect(filas()[0]).toEqual(['Indicador', 'Total']);
+    expect(screen.getByText('Fuera de este mes: «De vacaciones»')).toBeVisible();
+    expect(boton('Volver a incluir a Luis Soto')).toBeVisible();
+  });
+
+  test('retira a un médico ausente o lo nombra titular, pero al titular no lo retira', async () => {
+    const pedidos = await abrir('Supervisor', { 'POST reportes/3/entregas/8/retirar': reporte(), 'PUT reportes/3/titular': reporte() });
+    expect(screen.queryByRole('button', { name: 'Retirar a Ana Ruiz' })).toBeNull();
+    await userEvent.click(boton('Retirar a Luis Soto'));
+    await userEvent.type(screen.getByRole('textbox'), 'De vacaciones');
+    await userEvent.click(boton('Retirar'));
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    await userEvent.click(boton('Hacer titular a Luis Soto'));
+    await userEvent.type(screen.getByRole('textbox'), 'Ana viajó');
+    await userEvent.click(boton('Hacer titular'));
+    await waitFor(() => expect(pedidos).toEqual([['POST reportes/3/entregas/8/retirar', { motivo: 'De vacaciones' }], ['PUT reportes/3/titular', { medicoId: 21, motivo: 'Ana viajó' }]]));
+  });
+
+  test('reabrir pide un motivo, y se puede cancelar', async () => {
+    const pedidos = await abrir('Supervisor', { 'GET reportes/3': reporte({ estado: 'Cerrado', cerradoPor: 'Carla', cerradoEl: '2026-12-04T15:00:00Z' }), 'POST reportes/3/reabrir': reporte() });
+    expect(screen.queryByRole('button', { name: /Devolver/ })).toBeNull();
+    await userEvent.click(boton('Reabrir'));
+    await userEvent.click(boton('Cancelar'));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await userEvent.click(boton('Reabrir'));
+    await userEvent.type(screen.getByRole('textbox', { name: '¿Por qué hay que reabrirlo?' }), 'Faltó un caso{Tab}{Enter}');
+    expect(await screen.findByRole('button', { name: 'Cerrar el reporte' })).toBeVisible();
+    expect(pedidos).toEqual([['POST reportes/3/reabrir', { motivo: 'Faltó un caso' }]]);
+  });
+
+  test('el historial cuenta quién hizo qué, lo más nuevo primero', async () => {
+    const base = { medico: null, codigo: null, antes: null, despues: null, motivo: null };
+    await abrir('Supervisor', { 'GET reportes/3/historial': [
+      { ...base, cuando: '2026-12-01T05:00:00Z', quien: 'Sistema', accion: 'Abierto' },
+      { ...base, cuando: '2026-12-03T19:10:00Z', quien: 'Carla', accion: 'Devuelta', medico: 'Ana Ruiz', motivo: 'Revisa' },
+      { ...base, cuando: '2026-12-03T20:00:00Z', quien: 'Ana Ruiz', accion: 'ValorCambiado', medico: 'Ana Ruiz', codigo: '1.3.2', antes: null, despues: '4' },
+    ] });
+    await userEvent.click(boton('Ver el historial'));
+    const lista = await screen.findByRole('list', { name: 'Historial' });
+    expect(within(lista).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '3 de diciembre, 15:00Ana Ruiz cambió 1.3.2 de vacío a 4', '3 de diciembre, 14:10Carla devolvió la entrega de Ana Ruiz: «Revisa»', '1 de diciembre, 00:00Sistema abrió el mes',
+    ]);
+  });
+
+  test('un médico ve la suma, sin acciones ni historial', async () => {
+    await abrir('Medico');
+    expect(screen.queryByRole('button', { name: /Devolver|Retirar|titular|Cerrar el reporte|historial/ })).toBeNull();
+    expect(screen.getByText(/Minera Ejemplo S.A.C., noviembre de 2026/)).toBeVisible();
+  });
+});

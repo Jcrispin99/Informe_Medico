@@ -27,7 +27,7 @@ export interface Avance {
   llenos: number; total: number; enviadaEl: string | null; observacion: string | null;
 }
 export interface ReporteResumen { id: number; empresa: EmpresaBreve; estado: EstadoReporte; entregas: Avance[] }
-export interface EmpresaSinReporte { id: number; razonSocial: string; motivo: string }
+export interface EmpresaSinReporte { id: number; razonSocial: string; tieneOrden: boolean; motivo: string }
 export interface Tablero { mes: string; limite: string; reportes: ReporteResumen[]; sinReporte: EmpresaSinReporte[] }
 export interface ExamenesDelMes { mes: string; total: number | null }
 

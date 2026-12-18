@@ -1,0 +1,97 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test } from 'vitest';
+import { App } from '../src/App';
+import { iniciales } from '../src/Fila';
+import { entrarComo, Rechazo, resumen, servidor, sesion } from './servidor';
+
+const VACIO = { 'GET entregas': [], [`GET entregas?mes=${new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 7)}`]: [] };
+const escribir = async (campo: string, texto: string) => userEvent.type(screen.getByLabelText(campo), texto);
+
+test('entra con correo y clave, y la sesión sigue al recargar', async () => {
+  const pedidos = servidor({ ...VACIO, 'POST sesion': sesion('Medico') });
+  render(<App />);
+  await escribir('Correo', 'ana@infmen.test');
+  await escribir('Clave', 'secreta');
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText(/Ana Ruiz/)).toBeVisible();
+  expect(pedidos).toEqual([['POST sesion', { correo: 'ana@infmen.test', clave: 'secreta' }]]);
+  expect(sessionStorage.getItem('infmen.sesion')).toContain('"token":"t"');
+});
+
+test('si la clave está mal, lo dice y deja corregirla', async () => {
+  servidor({ 'POST sesion': new Rechazo(401, 'Correo o clave incorrectos.') });
+  render(<App />);
+  await escribir('Correo', 'ana@infmen.test');
+  await escribir('Clave', 'mala');
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Correo o clave incorrectos.');
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+  expect(screen.getByLabelText('Correo')).toHaveValue('ana@infmen.test');
+});
+
+test('salir borra la sesión', async () => {
+  entrarComo('Medico');
+  servidor(VACIO);
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Salir' }));
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeVisible();
+  expect(sessionStorage.getItem('infmen.sesion')).toBeNull();
+});
+
+test('si la API dice que la sesión terminó, vuelve a la entrada y explica por qué', async () => {
+  entrarComo('Medico');
+  servidor({ 'GET entregas': new Rechazo(401, '') });
+  render(<App />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión terminó. Vuelve a entrar.');
+});
+
+test('una sesión guardada que ya venció no sirve', () => {
+  sessionStorage.setItem('infmen.sesion', JSON.stringify(sesion('Medico', '2020-01-01T00:00:00Z')));
+  servidor({});
+  render(<App />);
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeVisible();
+});
+
+test('cambia la clave solo si la nueva se repite igual', async () => {
+  entrarComo('Medico');
+  location.hash = '/clave';
+  const pedidos = servidor({ 'PUT sesion/clave': null });
+  render(<App />);
+  await escribir('Clave actual', 'vieja');
+  await escribir('Clave nueva', 'clave-nueva-larga');
+  await escribir('Repite la clave nueva', 'otra');
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar la clave' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('no son iguales');
+  expect(pedidos).toEqual([]);
+  await userEvent.clear(screen.getByLabelText('Repite la clave nueva'));
+  await escribir('Repite la clave nueva', 'clave-nueva-larga');
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar la clave' }));
+  expect(await screen.findByText('Listo: tu clave cambió.')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(pedidos).toEqual([['PUT sesion/clave', { actual: 'vieja', nueva: 'clave-nueva-larga' }]]);
+});
+
+test.each([['Minera Ejemplo S.A.C.', 'ME'], ['Constructora Los Pinos', 'CP'], ['Pesquera', 'PE'], ['Textiles del Centro S.A.', 'TC'], ['ñandú', 'ÑA']])('las letras de %s son %s', (nombre, letras) =>
+  expect(iniciales(nombre)).toBe(letras));
+
+test('el médico ve primero lo que falta, con su plazo y lo que le escribieron', async () => {
+  entrarComo('Medico');
+  servidor({
+    'GET entregas': [resumen(), resumen({ id: 8, llenos: 0, empresa: { id: 2, razonSocial: 'Pesquera' }, limite: '2020-12-05' }), resumen({ id: 9, estado: 'Devuelta', observacion: 'Revisa los aptos', empresa: { id: 3, razonSocial: 'Textiles' } })],
+    ...Object.fromEntries(Object.keys(VACIO).slice(1).map((ruta) => [ruta.replace(/\d{4}-\d\d/, mesAnterior()), [resumen(), resumen({ id: 10, estado: 'Enviada', empresa: { id: 4, razonSocial: 'Valle' } })]])),
+  });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Te falta enviar 3 reportes' })).toBeVisible();
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Minera Ejemplo S.A.C.noviembre de 2026, hasta el 5 de diciembre2 de 4', 'Pesqueranoviembre de 2026, venció el 5 de diciembreSin empezar',
+    'Textilesnoviembre de 2026, hasta el 5 de diciembreTe la devolvieronTe escribieron: «Revisa los aptos»', 'Vallenoviembre de 2026Enviada',
+  ]);
+  await userEvent.click(screen.getByRole('button', { name: /Minera/ }));
+  expect(location.hash).toBe('#/entrega/7');
+});
+
+function mesAnterior() {
+  const peru = new Date(Date.now() - 5 * 3_600_000);
+  return new Date(Date.UTC(peru.getUTCFullYear(), peru.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+}

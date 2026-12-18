@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { centro, tramo } from '../src/anillo';
+import { centro, tramo } from '../src/trazos';
 
 test('un tramo entero empieza arriba y deja un hueco con el siguiente', () => {
   expect(tramo(0, 4)).toBe('M245.1 44.1A196 196 0 0 1 435.9 234.9');

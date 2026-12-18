@@ -489,3 +489,9 @@ $RECYCLE.BIN/
 .idea/
 StrykerOutput/
 TestResults/
+
+# Front
+src/InfMen.Web/dist/
+src/InfMen.Web/coverage/
+src/InfMen.Web/reports/
+src/InfMen.Web/.stryker-tmp/
