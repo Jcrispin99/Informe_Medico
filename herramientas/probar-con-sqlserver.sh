@@ -56,25 +56,30 @@ export AdminInicial__Nombre="Administración" AdminInicial__Correo="admin@infmen
 verificar "prepara la base" "Base de datos lista." "$(dotnet InfMen.Api.dll preparar-bd | tail -1)"
 verificar "prepararla otra vez no falla" "Base de datos lista." "$(dotnet InfMen.Api.dll preparar-bd | tail -1)"
 
-dotnet InfMen.Api.dll >"$carpeta/api.log" 2>&1 & api_pid=$!
-esperar 40 "la API" curl -s "$url/api/sesion"
+encender() { # entorno, dirección
+  ASPNETCORE_ENVIRONMENT=$1 ASPNETCORE_URLS=$2 dotnet InfMen.Api.dll >"$carpeta/api.log" 2>&1 & api_pid=$!
+  esperar 40 "la API" curl -s "$2/api/sesion"
+  kill -0 "$api_pid" || { echo "El puerto de $2 ya está ocupado."; exit 1; }
+}
+encender Production "$url"
 
 codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 campo() { python3 -c "import sys,json; d=json.load(sys.stdin); print($1)"; }
-entrar() { curl -s -H 'content-type: application/json' -d "{\"correo\":\"ADMIN@infmen.test\",\"clave\":\"$1\"}" "$url/api/sesion"; }
+entrar() { curl -s -H 'content-type: application/json' -d "{\"correo\":\"$1@infmen.test\",\"clave\":\"$2\"}" "$url/api/sesion"; }
 
 verificar "sin sesión no se ve el catálogo" 401 "$(codigo "$url/api/catalogo")"
-verificar "clave incorrecta" "Correo o clave incorrectos." "$(entrar incorrecta | campo 'd["title"]')"
-token=$(entrar "$clave" | campo 'd["token"]')
+verificar "clave incorrecta" "Correo o clave incorrectos." "$(entrar admin incorrecta | campo 'd["title"]')"
+token=$(entrar ADMIN "$clave" | campo 'd["token"]')
 verificar "reconoce quién entró, con tildes" "Administración Administrador" \
   "$(curl -s -H "Authorization: Bearer $token" "$url/api/sesion" | campo 'd["nombre"]+" "+d["rol"]')"
 verificar "catálogo: secciones, indicadores, por médico, del titular" "11 71 41 30" \
   "$(curl -s -H "Authorization: Bearer $token" "$url/api/catalogo" | campo '(lambda i: f"{len(d)} {len(i)} {sum(x["llena"]=="CadaMedico" for x in i)} {sum(x["llena"]=="Titular" for x in i)}")([x for s in d for x in s["indicadores"]])')"
 
 con_token=(-s -H "Authorization: Bearer $token" -H 'content-type: application/json')
+ser() { con_token[2]="Authorization: Bearer $1"; } # desde aquí, los pedidos los hace esa persona
 crear() { curl "${con_token[@]}" -d "$2" "$url/api/$1"; }
 # Seis pedidos a la vez; {} cambia en cada uno. Resume los códigos: «1x201 5x409».
-a_la_vez() { seq 1 6 | xargs -P 6 -I{} curl "${con_token[@]}" -o /dev/null -w '%{http_code}\n' -d "$2" "$url/api/$1" | sort | uniq -c | awk '{printf "%s%sx%s", s, $1, $2; s=" "}'; }
+a_la_vez() { local ruta=$1 datos=$2; shift 2; seq 1 6 | xargs -P 6 -I{} curl "${con_token[@]}" "$@" -o /dev/null -w '%{http_code}\n' -d "$datos" "$url/api/$ruta" | sort | uniq -c | awk '{printf "%s%sx%s", s, $1, $2; s=" "}'; }
 
 medico=$(crear usuarios '{"nombre":"Ana Ruiz","correo":"ana@infmen.test","rol":"Medico","clave":"clave-inicial-larga"}' | campo 'd["id"]')
 verificar "seis empresas a la vez con el mismo RUC: entra una" "1x201 5x409" \
@@ -94,12 +99,67 @@ verificar "devuelve el mismo logo" "si" "$(curl "${con_token[@]}" "$url/api/empr
 verificar "la lista trae la orden vigente y el logo" "Ana Ruiz True" \
   "$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["ordenVigente"]["titular"]+" "+str(d[0]["tieneLogo"])')"
 
+# El reporte de octubre, de principio a fin: lo abre Luis y lo llenan Ana, la titular, y Beto.
+beto=$(crear usuarios '{"nombre":"Beto Núñez","correo":"beto@infmen.test","rol":"Medico","clave":"clave-inicial-larga"}' | campo 'd["id"]')
+crear "empresas/$empresa/medicos" "{\"medicoId\":$beto,\"desde\":\"2026-01-01\"}" >/dev/null
+de_luis=$(entrar luis clave-inicial-larga | campo 'd["token"]')
+de_ana=$(entrar ana clave-inicial-larga | campo 'd["token"]')
+de_beto=$(entrar beto clave-inicial-larga | campo 'd["token"]')
+
+ser "$de_luis"
+verificar "seis aperturas del mes a la vez: todas responden bien" "6x200" "$(a_la_vez reportes/abrir '{"mes":"2026-10"}')"
+verificar "y queda un reporte con dos entregas" "1 2 Abierto" \
+  "$(curl "${con_token[@]}" "$url/api/reportes?mes=2026-10" | campo '" ".join([str(len(d["reportes"])), str(len(d["reportes"][0]["entregas"])), d["reportes"][0]["estado"]])')"
+reporte=$(curl "${con_token[@]}" "$url/api/reportes?mes=2026-10" | campo 'd["reportes"][0]["id"]')
+
+entrega_de() { ser "$1"; curl "${con_token[@]}" "$url/api/entregas?mes=2026-10" | campo 'd[0]["id"]'; }
+entrega_ana=$(entrega_de "$de_ana"); entrega_beto=$(entrega_de "$de_beto")
+guardar() { ser "$1"; curl "${con_token[@]}" -X PUT -o /dev/null -w '%{http_code} ' -d "{\"valores\":[{\"codigo\":\"1.1.1\",\"cantidad\":$3}]}" "$url/api/entregas/$2/valores"; }
+verificar "dos médicos guardan a la vez sin chocar" "200 200 " \
+  "$(guardar "$de_ana" "$entrega_ana" 10 & guardar "$de_beto" "$entrega_beto" 15 & wait)"
+ser "$de_ana"
+resultado=$(a_la_vez "entregas/$entrega_ana/valores" '{"valores":[{"codigo":"1.1.2","cantidad":{}}]}' -X PUT)
+verificar "un médico guarda en seis ventanas a la vez: ninguna da error interno" "si" \
+  "$([[ "$resultado" == *x200* && "$resultado" != *x5* ]] && echo si || echo "$resultado")"
+
+crear "entregas/$entrega_ana/sin-actividad" '{}' >/dev/null
+curl "${con_token[@]}" -X PUT -o /dev/null -d '{"valores":[{"codigo":"1.1.2","cantidad":0},{"codigo":"0.2","cantidad":200},{"codigo":"5.10","cantidad":1,"detalle":"Señalización"}]}' "$url/api/entregas/$entrega_ana/valores"
+verificar "envía la titular" Enviada "$(crear "entregas/$entrega_ana/enviar" '{}' | campo 'd["estado"]')"
+ser "$de_beto"
+crear "entregas/$entrega_beto/sin-actividad" '{}' >/dev/null
+verificar "envía el otro médico" Enviada "$(crear "entregas/$entrega_beto/enviar" '{}' | campo 'd["estado"]')"
+
+ser "$de_luis"
+resultado=$(a_la_vez "reportes/$reporte/cerrar" '{}')
+verificar "seis cierres a la vez: vale uno y ninguno da error interno" "si" \
+  "$([[ "$resultado" == 1x200* && "$resultado" != *x5* ]] && echo si || echo "$resultado")"
+verificar "el reporte suma lo de cada médico y no repite lo de la empresa" "Cerrado Luis 25 200 Señalización" \
+  "$(curl "${con_token[@]}" "$url/api/reportes/$reporte" | campo '(lambda i: f"{d["estado"]} {d["cerradoPor"][:-2]} {i["1.1.1"]["total"]} {i["0.2"]["total"]} {i["5.10"]["partes"][0]["detalle"]}")({x["codigo"]: x for x in d["indicadores"]})')"
+crear "reportes/$reporte/reabrir" '{"motivo":"Faltó un caso"}' >/dev/null
+crear "reportes/$reporte/entregas/$entrega_beto/devolver" '{"motivo":"Revisa los aptos"}' >/dev/null
+guardar "$de_beto" "$entrega_beto" 12 >/dev/null
+ser "$de_luis"
+verificar "el historial guarda el orden, el motivo y el cambio" "Abierto Enviada Enviada Cerrado Reabierto Devuelta ValorCambiado | Faltó un caso | Beto Núñez 15 12" \
+  "$(curl "${con_token[@]}" "$url/api/reportes/$reporte/historial" | campo '" ".join(m["accion"] for m in d)+" | "+d[4]["motivo"]+" | "+" ".join([d[6]["quien"], d[6]["antes"], d[6]["despues"]])')"
+
+kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
+if [ "${1:-}" = "--abierta" ]; then url=http://localhost:5080; encender Development "$url"; else encender Production "$url"; fi
+abierto() { curl "${con_token[@]}" "$url/api/reportes" | campo 'd["reportes"][0]["estado"]' | grep -q Abierto; }
+esperar 30 "la apertura automática" abierto
+verificar "al arrancar, el sistema abre solo el mes que terminó" "Sistema" \
+  "$(curl "${con_token[@]}" "$url/api/reportes/$(curl "${con_token[@]}" "$url/api/reportes" | campo 'd["reportes"][0]["id"]')/historial" | campo 'd[0]["quien"]')"
+
 if [ "${1:-}" = "--abierta" ]; then
-  kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
-  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5080 dotnet InfMen.Api.dll >"$carpeta/api.log" 2>&1 & api_pid=$!
-  esperar 40 "la API en el puerto 5080" curl -sf http://localhost:5080/openapi/v1.json
-  kill -0 "$api_pid" || { echo "El puerto 5080 ya está ocupado."; exit 1; }
-  printf '\nAbierta en http://localhost:5080/scalar\n  correo: admin@infmen.test\n  clave:  %s\nCtrl+C para cerrar y borrar todo.\n' "$clave"
+  cat <<FIN
+
+Abierta en $url/scalar
+  administrador: admin@infmen.test   $clave
+  supervisor:    luis@infmen.test    clave-inicial-larga
+  titular:       ana@infmen.test     clave-inicial-larga
+  otro médico:   beto@infmen.test    clave-inicial-larga
+El mes pasado está abierto y sin llenar; octubre de 2026 tiene una entrega devuelta.
+Ctrl+C para cerrar y borrar todo.
+FIN
   wait "$api_pid"
 fi
 
