@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace InfMen.Pruebas;
 
-/// <summary>La API completa, con una base SQLite en memoria propia de cada instancia.</summary>
+/// <summary>La API completa, con una base SQLite propia de cada instancia: en memoria o, si se indica, en un archivo.</summary>
 public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Clave = "clave-de-prueba-123";
@@ -23,6 +23,9 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 
     private static readonly CifradorDeClaves Cifrador = new();
     private readonly SqliteConnection _conexion = new("Data Source=:memory:");
+
+    /// <summary>Para atender varios pedidos a la vez, como en la demostración: la base en memoria usa una sola conexión.</summary>
+    public string? Archivo { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -32,7 +35,7 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         {
             servicios.RemoveAll<IDbContextOptionsConfiguration<InfMenDb>>();
             servicios.RemoveAll<DbContextOptions<InfMenDb>>();
-            servicios.AddDbContext<InfMenDb>(o => o.UseSqlite(_conexion));
+            servicios.AddDbContext<InfMenDb>(o => _ = Archivo is null ? o.UseSqlite(_conexion) : o.UseSqlite($"Data Source={Archivo}"));
             // Cada prueba abre el mes cuando le toca.
             servicios.Remove(servicios.Single(s => s.ImplementationType == typeof(AperturaAutomatica)));
         });
