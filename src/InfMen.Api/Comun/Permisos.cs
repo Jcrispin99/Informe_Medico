@@ -15,5 +15,7 @@ public static class Permisos
 
     public static int Id(this ClaimsPrincipal yo) => int.Parse(yo.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
+    public static bool Administra(this ClaimsPrincipal yo) => yo.IsInRole(nameof(Rol.Administrador));
+
     public static bool Supervisa(this ClaimsPrincipal yo) => RolesQueSupervisan.Any(yo.IsInRole);
 }

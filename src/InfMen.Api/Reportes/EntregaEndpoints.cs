@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InfMen.Api.Reportes;
 
-/// <summary>Lo que llena cada médico. Cada quien llega solo a lo suyo.</summary>
+/// <summary>Lo que llena cada médico. Cada quien llega solo a lo suyo, menos el administrador, que puede llenar por otro.</summary>
 public static class EntregaEndpoints
 {
     /// <summary>Una entrega con todo lo necesario para revisarla: su reporte, el catálogo y el mes anterior.</summary>
@@ -20,7 +20,7 @@ public static class EntregaEndpoints
         var mias = rutas.MapGroup("/api/entregas").WithTags("Llenar el mes");
         mias.MapGet("", ListarAsync).WithSummary("Mis entregas de un mes. Sin mes, todo lo que me falta enviar");
         mias.MapGet("{id:int}", ([AsParameters] Pedido pedido) => CambiarAsync(pedido, (_, _) => { }))
-            .WithSummary("Una entrega mía, con el valor del mes anterior y los avisos");
+            .WithSummary("Una entrega, con el valor del mes anterior y los avisos");
         mias.MapPut("{id:int}/valores", (ValoresDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (hoja, autor) => hoja.Reporte.Guardar(hoja.Entrega, datos.Leer(), hoja.Catalogo, autor)))
             .WithSummary("Guardar los valores que cambiaron. Sin cantidad, el campo queda vacío");
@@ -57,13 +57,13 @@ public static class EntregaEndpoints
         entrega.Id, reporte.Id, ReporteConsultas.Empresa(reporte), reporte.Mes.ToString(), reporte.Mes.Limite, entrega.Estado, reporte.EsTitular(entrega),
         entrega.Valores.Count, catalogo.QueLlena(reporte.EsTitular(entrega)).Count, entrega.Observacion);
 
-    /// <summary>Carga una entrega mía, aplica el cambio y la devuelve como quedó.</summary>
+    /// <summary>Carga una entrega que puedo llenar, aplica el cambio y la devuelve como quedó.</summary>
     private static async Task<Results<Ok<EntregaDetalle>, NotFound>> CambiarAsync(Pedido pedido, Action<Hoja, Autor> cambio)
     {
         var (id, yo, db, _, cancelacion) = pedido;
-        var medico = yo.Id();
+        var (medico, deCualquiera) = (yo.Id(), yo.Administra());
         var reporte = await db.Reportes.Completos()
-            .SingleOrDefaultAsync(r => r.Entregas.Any(e => e.Id == id && e.MedicoId == medico && e.Estado != EstadoEntrega.Retirada), cancelacion);
+            .SingleOrDefaultAsync(r => r.Entregas.Any(e => e.Id == id && (deCualquiera || e.MedicoId == medico) && e.Estado != EstadoEntrega.Retirada), cancelacion);
         if (reporte is null) return TypedResults.NotFound();
 
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
@@ -79,7 +79,7 @@ public static class EntregaEndpoints
         var resumen = Resumir(reporte, entrega, catalogo);
         var indicadores = catalogo.QueLlena(resumen.EsTitular);
         return new EntregaDetalle(
-            resumen.Id, resumen.ReporteId, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
+            resumen.Id, resumen.ReporteId, entrega.Medico.Nombre, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
             [.. indicadores.Select(i => Campo(hoja, i))],
             [.. entrega.Avisos(indicadores, hoja.Anterior?.Trabajadores).Select(a => new AvisoDeEntrega(
                 a.Regla, a.Mensaje, a.Codigos, entrega.Explicaciones.FirstOrDefault(e => e.Regla == a.Regla)?.Texto))]);

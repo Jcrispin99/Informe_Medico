@@ -177,6 +177,69 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
         await SinActividad(medicos[1], ajena).Rechaza(HttpStatusCode.NotFound);
         await Enviar(medicos[1], ajena).Rechaza(HttpStatusCode.NotFound);
         await Supervisor.GetAsync($"/api/entregas/{ajena}").Rechaza(HttpStatusCode.NotFound);
+        await Guardar(new Medico(0, Supervisor), ajena, ("1.1.1", 1)).Rechaza(HttpStatusCode.NotFound);
+        await Enviar(new Medico(0, Supervisor), ajena).Rechaza(HttpStatusCode.NotFound);
+    }
+
+    // --- El administrador, por un médico
+
+    /// <summary>El administrador, en el lugar de un médico.</summary>
+    private Medico PorUnMedico => new(0, Admin);
+
+    private async Task<List<MovimientoDto>> LoDelAdministrador(int reporte) =>
+        [.. (await Historial(reporte)).Where(m => m.Quien == ApiDePrueba.Admin.Nombre)];
+
+    [Fact]
+    public async Task El_administrador_llena_y_envia_por_un_medico_y_todo_queda_a_su_nombre()
+    {
+        var (ana, id, reporte) = await UnaEntregaAbierta();
+        await (await Guardar(ana, id, ("1.1.1", 10))).Leer<EntregaDetalle>();
+
+        var vista = await (await Admin.GetAsync($"/api/entregas/{id}")).Leer<EntregaDetalle>();
+        Assert.Equal(("Persona de prueba", EstadoEntrega.Borrador, 1, 71), (vista.Medico, vista.Estado, vista.Llenos, vista.Total));
+        await (await Guardar(PorUnMedico, id, ("1.1.1", 12), ("1.1.2", 3))).Leer<EntregaDetalle>();
+        await (await SinActividad(PorUnMedico, id)).Leer<EntregaDetalle>();
+        await (await Enviar(PorUnMedico, id)).Leer<EntregaDetalle>();
+
+        var suyos = await LoDelAdministrador(reporte);
+        Assert.All(suyos, m => Assert.Equal("Persona de prueba", m.Medico));
+        Assert.Equal(
+            [(Accion.ValorCambiado, "1.1.1", "10", "12"), (Accion.ValorCambiado, "1.1.2", null, "3")],
+            suyos.Take(2).Select(m => (m.Accion, m.Codigo!, m.Antes, m.Despues!)));
+        Assert.Equal(69, suyos.Skip(2).Count(m => (m.Accion, m.Antes, m.Despues) == (Accion.ValorCambiado, null, "0")));
+        Assert.Equal((72, Accion.Enviada), (suyos.Count, suyos[^1].Accion));
+        // Lo que escribió ella en su primer borrador sigue sin anotarse.
+        Assert.Equal(72 + 1, (await Historial(reporte)).Count);
+        Assert.Equal(EstadoEntrega.Enviada, (await MiEntrega(ana)).Estado);
+        Assert.Equal(12, (await Ver(reporte)).Indicadores.Single(i => i.Codigo == "1.1.1").Total);
+    }
+
+    [Fact]
+    public async Task El_administrador_corrige_lo_ya_enviado_despues_de_devolverlo()
+    {
+        var (ana, id, reporte) = await UnaEntregaAbierta();
+        await Entregar(ana, null, ("1.1.1", 10));
+
+        await Guardar(PorUnMedico, id, ("1.1.1", 12)).Rechaza(HttpStatusCode.BadRequest, "primero hay que devolverla");
+        await (await Devolver(reporte, id, "Lo corrige administración")).Leer<ReporteDetalle>();
+        await (await Guardar(PorUnMedico, id, ("1.1.1", 12))).Leer<EntregaDetalle>();
+        await (await Enviar(PorUnMedico, id)).Leer<EntregaDetalle>();
+
+        Assert.Equal(
+            [(Accion.ValorCambiado, "10", "12"), (Accion.Enviada, null, null)],
+            (await LoDelAdministrador(reporte)).Select(m => (m.Accion, m.Antes, m.Despues)));
+    }
+
+    [Fact]
+    public async Task El_administrador_no_llena_por_un_medico_retirado()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        var reporte = (await AbrirPara(empresa)).Id;
+        var id = (await MiEntrega(medicos[1])).Id;
+        await (await Retirar(reporte, id, "De vacaciones")).Leer<ReporteDetalle>();
+
+        await Admin.GetAsync($"/api/entregas/{id}").Rechaza(HttpStatusCode.NotFound);
+        await Guardar(PorUnMedico, id, ("1.1.1", 1)).Rechaza(HttpStatusCode.NotFound);
     }
 
     // --- Enviar

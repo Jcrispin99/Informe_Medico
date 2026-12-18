@@ -72,7 +72,7 @@ public sealed record EntregaResumen(
     int Id, int ReporteId, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion);
 
 public sealed record EntregaDetalle(
-    int Id, int ReporteId, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion,
+    int Id, int ReporteId, string Medico, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion,
     IReadOnlyList<ValorDto> Valores, IReadOnlyList<AvisoDeEntrega> Avisos);
 
 /// <summary>Un campo por llenar. Sin cantidad, está vacío.</summary>

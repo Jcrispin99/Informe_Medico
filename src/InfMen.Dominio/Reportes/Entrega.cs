@@ -132,7 +132,7 @@ public sealed class Entrega
     private void ExigirQueSePuedaLlenar()
     {
         if (Estado is not (EstadoEntrega.Borrador or EstadoEntrega.Devuelta))
-            throw new ReglaIncumplidaException("Esta entrega ya fue enviada. Para cambiarla, el supervisor debe devolverla.");
+            throw new ReglaIncumplidaException("Esta entrega ya fue enviada. Para cambiarla, primero hay que devolverla.");
     }
 
     private void ExigirCompleta(IReadOnlyList<Indicador> indicadores)

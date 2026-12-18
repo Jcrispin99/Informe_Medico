@@ -77,8 +77,8 @@ public sealed class Reporte
 
     public void Guardar(Entrega entrega, IEnumerable<ValorNuevo> valores, CatalogoVigente catalogo, Autor autor)
     {
-        // Mientras es el primer borrador no se anota cada cambio; después de enviada una vez, sí.
-        var seAnota = entrega.Estado == EstadoEntrega.Devuelta;
+        // Mientras es el primer borrador del médico no se anota cada cambio; después de enviada una vez, sí. Lo que escribe otra persona, siempre.
+        var seAnota = entrega.Estado == EstadoEntrega.Devuelta || autor.UsuarioId != entrega.MedicoId;
         foreach (var (codigo, antes, despues) in entrega.Guardar(valores, catalogo.QueLlena(EsTitular(entrega))))
         {
             if (seAnota) Anotar(new Movimiento(Accion.ValorCambiado, autor) { MedicoId = entrega.MedicoId, Codigo = codigo, Antes = antes, Despues = despues });
