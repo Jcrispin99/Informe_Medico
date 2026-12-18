@@ -22,7 +22,6 @@ public sealed class Entrega
     private const int FaltantesQueSeMuestran = 10;
 
     private readonly List<Valor> _valores = [];
-    private readonly List<Explicacion> _explicaciones = [];
 
     internal Entrega(int medicoId) => MedicoId = medicoId;
 
@@ -40,17 +39,10 @@ public sealed class Entrega
     public int Version { get; private set; }
 
     public IReadOnlyList<Valor> Valores => _valores;
-    public IReadOnlyList<Explicacion> Explicaciones => _explicaciones;
 
     public Valor? ValorDe(Indicador indicador) => _valores.Find(v => v.IndicadorId == indicador.Id);
 
     public IReadOnlyList<Indicador> Faltan(IEnumerable<Indicador> indicadores) => [.. indicadores.Where(i => ValorDe(i) is null)];
-
-    public IReadOnlyList<Aviso> Avisos(IEnumerable<Indicador> indicadores, long? trabajadoresMesAnterior)
-    {
-        var porCodigo = indicadores.ToDictionary(i => i.Codigo, i => (long?)ValorDe(i)?.Cantidad);
-        return Reportes.Avisos.Revisar(porCodigo.GetValueOrDefault, trabajadoresMesAnterior);
-    }
 
     /// <returns>Lo que cambió de verdad.</returns>
     internal IReadOnlyList<(string Codigo, string? Antes, string? Despues)> Guardar(IEnumerable<ValorNuevo> nuevos, IReadOnlyList<Indicador> permitidos)
@@ -71,12 +63,10 @@ public sealed class Entrega
         return cambios;
     }
 
-    internal void Enviar(
-        IReadOnlyList<Indicador> indicadores, long? trabajadoresMesAnterior, IReadOnlyDictionary<string, string?> explicaciones, DateTimeOffset cuando)
+    internal void Enviar(IReadOnlyList<Indicador> indicadores, DateTimeOffset cuando)
     {
         ExigirQueSePuedaLlenar();
         ExigirCompleta(indicadores);
-        Explicar(Avisos(indicadores, trabajadoresMesAnterior), explicaciones);
         EnviadaEl = cuando;
         Quedar(EstadoEntrega.Enviada, observacion: null);
     }
@@ -147,17 +137,5 @@ public sealed class Entrega
 
         var sinDetalle = indicadores.FirstOrDefault(i => i.PideDetalle && ValorDe(i) is { Cantidad: > 0, Detalle: null });
         if (sinDetalle is not null) throw new ReglaIncumplidaException($"Falta el detalle de {sinDetalle.Codigo}: {sinDetalle.Nombre}.");
-    }
-
-    private void Explicar(IReadOnlyList<Aviso> avisos, IReadOnlyDictionary<string, string?> textos)
-    {
-        _explicaciones.RemoveAll(e => avisos.All(a => a.Regla != e.Regla));
-        foreach (var aviso in avisos)
-        {
-            var texto = Texto.Opcional(textos.GetValueOrDefault(aviso.Regla), $"la explicación de {aviso.Regla}", Explicacion.LargoTexto)
-                ?? throw new ReglaIncumplidaException($"Corrige o explica el aviso {aviso.Regla}: {aviso.Mensaje}");
-            if (_explicaciones.Find(e => e.Regla == aviso.Regla) is { } guardada) guardada.Cambiar(texto);
-            else _explicaciones.Add(new Explicacion(aviso.Regla, texto));
-        }
     }
 }

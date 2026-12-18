@@ -11,6 +11,9 @@ public sealed class Calendario(TimeProvider reloj)
     public DateTimeOffset Ahora => reloj.GetUtcNow();
     public DateOnly Hoy => DateOnly.FromDateTime(Ahora.ToOffset(Peru).DateTime);
 
+    /// <summary>El mes en curso: ya se puede ir llenando.</summary>
+    public Mes MesActual => Mes.De(Hoy);
+
     /// <summary>El mes que se está reportando: el último que ya terminó.</summary>
-    public Mes MesPorReportar => Mes.De(Hoy).Anterior;
+    public Mes MesPorReportar => MesActual.Anterior;
 }

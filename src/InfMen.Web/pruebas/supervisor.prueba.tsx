@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { App } from '../src/App';
 import type { Movimiento, Reporte, Rol } from '../src/tipos';
-import { avance, CATALOGO, entrarComo, LUIS, Rechazo, reporte, servidor, tablero } from './servidor';
+import { avance, CATALOGO, entrarComo, estando, LUIS, Rechazo, reporte, servidor, tablero } from './servidor';
 
 const EXAMENES = [null, 151, 163, 158, 172, 122].map((total, i) => ({ mes: `2026-${String(i + 6).padStart(2, '0')}`, total }));
 const API = { 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': EXAMENES, 'GET reportes/3': reporte(), 'GET catalogo': CATALOGO };
@@ -69,17 +69,16 @@ describe('el inicio del supervisor', () => {
     expect(screen.getByText(/aparecerá aquí/)).toBeVisible();
   });
 
-  test('al elegir una empresa muestra a sus médicos, los avisos y qué explicaron', async () => {
+  test('al elegir una empresa muestra a sus médicos, y al volver a tocarla se cierra', async () => {
     entrarComo('Supervisor');
-    servidor({ ...API, 'GET reportes/3': reporte({ avisos: [{ regla: 'A1', mensaje: 'Hay más programados que cesados.', codigos: ['1.3.2'], explicaciones: [{ medico: 'Ana Ruiz', texto: 'Se citó a cesados de octubre' }] }] }) });
+    servidor(API);
     render(<App />);
     await userEvent.click(await empresa(/Minera/));
     expect(await empresa(/Minera/)).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByText('Hay más programados que cesados. Mira «Programados». En la entrega de Ana Ruiz se explica: «Se citó a cesados de octubre»')).toBeVisible();
-    expect(screen.getAllByText('Enviada el 3 de diciembre, 14:10')).toHaveLength(2);
+    expect(await screen.findAllByText('Enviada el 3 de diciembre, 14:10')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Ver el reporte completo' })).toHaveAttribute('href', '#/reporte/3');
     await userEvent.click(await empresa(/Minera/));
-    expect(screen.queryByText(/se explica/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver el reporte completo' })).toBeNull();
   });
 
   test('devuelve una entrega con un motivo', async () => {
@@ -124,14 +123,20 @@ describe('el inicio del supervisor', () => {
     expect(boton('Cerrar el reporte')).toBeEnabled();
   });
 
-  test('cambia de mes, pero no pasa del que toca reportar', async () => {
+  test('cambia de mes, hacia atrás y hasta el actual, pero no más allá', async () => {
+    estando('2026-12-18T15:00:00Z');
     entrarComo('Supervisor');
-    servidor({ ...API, 'GET reportes?mes=2026-10': tablero({ mes: '2026-10', reportes: [] }), 'GET reportes/examenes?hasta=2026-10': [] });
+    const vacio = (mes: string) => ({ [`GET reportes?mes=${mes}`]: tablero({ mes, reportes: [] }), [`GET reportes/examenes?hasta=${mes}`]: [] });
+    servidor({ ...API, ...vacio('2026-10'), ...vacio('2026-12'), 'GET reportes?mes=2026-11': tablero() });
     render(<App />);
     await userEvent.click(await screen.findByRole('link', { name: 'Ver octubre' }));
     expect(await screen.findByText('octubre de 2026')).toBeVisible();
     expect(location.hash).toBe('#/mes/2026-10');
+    await userEvent.click(screen.getByRole('link', { name: 'Ver noviembre' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver diciembre' }));
+    expect(await screen.findByText('diciembre de 2026')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ver noviembre' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Ver enero' })).toBeNull();
   });
 
   test('el gráfico dice el último mes y el que se toque; un mes sin datos no es cero', async () => {

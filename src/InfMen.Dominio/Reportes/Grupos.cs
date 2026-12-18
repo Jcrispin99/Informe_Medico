@@ -1,6 +1,6 @@
 namespace InfMen.Dominio.Reportes;
 
-/// <summary>Indicadores que se usan juntos en avisos y cálculos.</summary>
+/// <summary>Indicadores que se usan juntos en los cálculos.</summary>
 public static class Grupos
 {
     public const string Trabajadores = "0.2";

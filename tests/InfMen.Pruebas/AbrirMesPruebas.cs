@@ -45,6 +45,16 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
+    public async Task Un_medico_asignado_sin_fechas_recibe_su_entrega_de_cualquier_mes()
+    {
+        var (empresa, _) = await Preparar();
+        var sinFechas = await Contratar(empresa, null);
+
+        foreach (var mes in new[] { Mes.De(Inicio), Pasado })
+            Assert.Contains((await AbrirPara(empresa, mes)).Entregas, e => e.Medico.Id == sinFechas.Id);
+    }
+
+    [Fact]
     public async Task Las_empresas_sin_orden_o_sin_abrir_se_muestran_con_el_motivo()
     {
         var sinOrden = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Sin orden"))).Leer<EmpresaDetalle>()).Id;
@@ -102,18 +112,44 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
-    public async Task El_sistema_abre_solo_el_mes_anterior()
+    public async Task El_sistema_abre_solo_el_mes_que_termino_y_el_actual()
     {
-        var (empresa, _) = await Preparar();
+        var (empresa, medicos) = await Preparar();
+
+        await AbrirSolo();
+
+        foreach (var mes in new[] { Pasado, Mes.De(Hoy) })
+        {
+            var reporte = (await VerTablero(mes)).Reportes.Single(r => r.Empresa.Id == empresa);
+            Assert.Equal((Accion.Abierto, "Sistema", null), (await Historial(reporte.Id)).Select(m => (m.Accion, m.Quien, m.Medico)).Single());
+            Assert.Equal(mes.Limite, (await MiEntrega(medicos[0], mes)).Limite);
+        }
+    }
+
+    [Fact]
+    public async Task Si_la_orden_se_carga_tarde_el_sistema_abre_el_mes_en_su_siguiente_revision()
+    {
+        var actual = Mes.De(Hoy);
+        var empresa = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Sin orden aún"))).Leer<EmpresaDetalle>()).Id;
+        var medico = await Contratar(empresa, null);
+        await AbrirSolo();
+        Assert.False((await VerTablero(actual)).SinReporte.Single(e => e.Id == empresa).TieneOrden);
+
+        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos("OS-1", actual.Primero, null, medico.Id))).Leer<EmpresaDetalle>();
+        await AbrirSolo();
+
+        Assert.Equal(medico.Id, (await VerTablero(actual)).Reportes.Single(r => r.Empresa.Id == empresa).Entregas.Single().Medico.Id);
+        Assert.False((await VerTablero(Pasado)).SinReporte.Single(e => e.Id == empresa).TieneOrden);
+    }
+
+    private async Task AbrirSolo()
+    {
         using var automatica = new AperturaAutomatica(
             Api.Services.GetRequiredService<IServiceScopeFactory>(), Api.Services.GetRequiredService<Calendario>(), NullLogger<AperturaAutomatica>.Instance);
-
-        await automatica.AbrirMesAnteriorAsync(default);
-
-        var tablero = await (await Supervisor.GetAsync($"/api/reportes?mes={Pasado}")).Leer<Tablero>();
-        var reporte = tablero.Reportes.Single(r => r.Empresa.Id == empresa);
-        Assert.Equal((Accion.Abierto, "Sistema", null), (await Historial(reporte.Id)).Select(m => (m.Accion, m.Quien, m.Medico)).Single());
+        await automatica.AbrirMesesAsync(default);
     }
+
+    private async Task<Tablero> VerTablero(Mes mes) => await (await Supervisor.GetAsync($"/api/reportes?mes={mes}")).Leer<Tablero>();
 
     [Fact]
     public async Task Un_mes_se_puede_abrir_desde_su_primer_dia_en_Peru()

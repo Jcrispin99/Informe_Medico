@@ -3,7 +3,7 @@ import { type Api, ErrorApi } from '../src/api';
 import { Cuaderno } from '../src/cuaderno';
 import type { Entrega } from '../src/tipos';
 
-const ENTREGA = { id: 7, estado: 'Borrador', valores: [], avisos: [] } as unknown as Entrega;
+const ENTREGA = { id: 7, estado: 'Borrador', valores: [] } as unknown as Entrega;
 const con = (cantidad: string) => ({ cantidad, detalle: '' });
 const abrir = () => {
   const mandar = vi.fn().mockResolvedValue({ ...ENTREGA, llenos: 1 });
@@ -89,14 +89,11 @@ describe('las acciones sobre la entrega', () => {
     expect(guardado(mandar)).toEqual([['entregas/7/valores', 'a=1'], ['entregas/7/sin-actividad', { seccion: 3 }]]);
   });
 
-  test('enviar manda una explicación por cada aviso vigente: la nueva o la que ya tenía', async () => {
-    const aviso = (regla: string, explicacion: string | null) => ({ regla, mensaje: '', codigos: [], explicacion });
-    const mandar = vi.fn().mockResolvedValue({ ...ENTREGA, estado: 'Enviada' });
-    const cuaderno = new Cuaderno({ mandar } as unknown as Api, { ...ENTREGA, avisos: [aviso('A1', 'vieja'), aviso('A2', 'igual'), aviso('A3', null)] });
-    cuaderno.explicar('A1', 'nueva');
-    cuaderno.explicar('A9', 'ya no viene al caso');
+  test('enviar no pide nada más que enviar', async () => {
+    const { mandar, cuaderno } = abrir();
+    mandar.mockResolvedValue({ ...ENTREGA, estado: 'Enviada' });
     await cuaderno.enviar();
-    expect(mandar).toHaveBeenCalledExactlyOnceWith('POST', 'entregas/7/enviar', { explicaciones: { A1: 'nueva', A2: 'igual', A3: '' } });
+    expect(mandar).toHaveBeenCalledExactlyOnceWith('POST', 'entregas/7/enviar', undefined);
     expect(cuaderno.leer()).toMatchObject({ ocupado: false, entrega: { estado: 'Enviada' } });
   });
 

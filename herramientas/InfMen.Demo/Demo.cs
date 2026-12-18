@@ -124,8 +124,7 @@ internal static class Demo
             foreach (var seccion in aMedias ? [2, 3, 8] : new int?[] { null }) await Exigir(medico.PostAsJsonAsync($"{ruta}/sin-actividad", new SinActividadDatos(seccion)));
             if (aMedias) continue;
 
-            var explicaciones = new Dictionary<string, string?> { ["A1"] = "Se citó a dos trabajadores que cesaron a fines del mes anterior." };
-            await Exigir(medico.PostAsJsonAsync($"{ruta}/enviar", new EnviarDatos(explicaciones)));
+            await Exigir(medico.PostAsync($"{ruta}/enviar", null));
         }
     }
 
@@ -142,7 +141,7 @@ internal static class Demo
 
         return
         [
-            .. suyos, Poner("0.1", porte / 2), Poner("0.2", trabajadores + vuelta), Poner("1.3.1", porte / 4), Poner("1.3.2", porte / 4 + (trabajadores > 150 ? 2 : 0)), Poner("1.3.3", porte / 4),
+            .. suyos, Poner("0.1", porte / 2), Poner("0.2", trabajadores + vuelta), Poner("1.3.1", porte / 4), Poner("1.3.2", porte / 4), Poner("1.3.3", porte / 4),
             Poner("4.1", trabajadores / 4), Poner("4.2", trabajadores / 8), Poner("6.1", porte), Poner("6.6", porte / 2 + 1)
         ];
     }

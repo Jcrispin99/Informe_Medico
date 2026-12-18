@@ -2,6 +2,89 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Los números son libres
+
+Lo pidió el dueño del proyecto: que un número cuadre o no con otro es cosa distinta de poder escribirlo y enviarlo. Se quitaron las nueve comparaciones, como «Hay más casos que trabajadores en la empresa».
+
+| Qué | Por qué |
+|---|---|
+| No se compara nada, ni al médico ni a quien supervisa | Pedían una explicación en cada número y no dejaban enviar sin ella |
+| Siguen los límites de cada campo: entero de 0 a 1 000 000, nada vacío, y el detalle en 2.7.1, 5.10 y 10.8 | No comparan un número con otro |
+| El mes anterior sigue al lado de cada campo | Es una ayuda a la vista, no exige nada |
+| La tabla `Explicaciones` se queda, sin uso | Quitarla pedía una migración a mano solo por eso. Estaba vacía |
+
+**A tener en cuenta:** un porcentaje calculado puede pasar de 100 %, si hay más casos que trabajadores.
+
+**Cómo se comprobó**
+
+- 171 pruebas de la API y 194 de las pantallas. Son menos porque se fueron las de las reglas quitadas. Las dos nuevas fallaron antes del cambio.
+- Con SQL Server real, una base temporal y Edge: con más obesidad que trabajadores, la versión anterior no deja enviar. La nueva usa la misma base sin migrar, conserva lo que el médico llevaba, lo envía, y el reporte se cierra con «Trabajadores con obesidad 600 %».
+
+## 2026-12-18 · El mes se llena mientras corre
+
+Lo pidió el dueño del proyecto: en diciembre, el médico tiene todo el mes para llenar diciembre. Antes solo veía noviembre.
+
+| Qué | Por qué |
+|---|---|
+| El sistema abre el mes que terminó y también el actual | Con una orden desde el 1 de diciembre, el médico no veía nada hasta enero |
+| El tablero llega hasta el mes actual. Sigue empezando en el que terminó | Es el que toca revisar y cerrar |
+| Lo que el médico envía antes de fin de mes sigue en su lista | Desaparecía hasta el mes siguiente |
+| El plazo no cambia: día 5 del mes siguiente, solo como aviso | No se pidió |
+
+**A tener en cuenta**
+
+- El reporte guarda su orden y su titular al abrirse, ahora desde el día 1. Si la orden cambia a mitad de mes, ese mes conserva la anterior. Para cambiar al titular de un mes ya abierto, supervisión lo hace en el reporte, con un motivo.
+- Un médico puede enviar antes de que termine el mes. Si después hay algo que agregar, se le devuelve.
+- Si la orden se carga tarde, el mes se abre en la siguiente revisión, en una hora como máximo. Un mes más antiguo se abre a mano desde **Mes**.
+
+**Cómo se comprobó**
+
+- 236 pruebas de la API y 198 de las pantallas. Las nuevas de cada regla fallaron antes del cambio.
+- Dos pruebas de la sesión pasaban mirando la pantalla de error, porque respondían por otro mes. Ahora la fecha de esas pruebas es fija.
+- Con SQL Server real, una base temporal y Edge: sin orden no hay nada que llenar; al cargarla, diciembre se abre al arrancar, el médico lo ve con plazo al 5 de enero y lo envía, y el administrador llega a diciembre con la flecha.
+
+## 2026-12-18 · Asignar a un médico sin poner fechas
+
+Lo pidió el dueño del proyecto, por ahora: para asignar basta elegir al médico.
+
+| Qué | Por qué |
+|---|---|
+| «Atiende desde» es opcional, igual que «Hasta». Sin fechas, el médico atiende siempre | Obligaban a pensar en fechas para algo que todavía no las necesita |
+| Se guarda sin fecha, no con una inventada | Una fecha falsa se vería en la pantalla y en los reportes |
+| Si se ponen fechas, valen las mismas reglas de antes | El titular debe llegar al fin de su orden, y nadie se asigna dos veces en los mismos días |
+| La orden sigue pidiendo su fecha de contratación | Decide desde qué mes hay reporte |
+| `publicar-iis.ps1` compila en una copia del código | Compilar en el proyecto chocaba con el editor, que tenía abiertos esos archivos |
+
+**A tener en cuenta:** un médico sin fechas entra en todos los meses que no estén cerrados, también los anteriores a su asignación, cuando se vuelven a abrir.
+
+**Cómo se comprobó**
+
+- 235 pruebas de la API y 197 de las pantallas. Las nuevas fallaron antes del cambio.
+- Con SQL Server real y una base temporal de la versión anterior: la migración `AsignacionSinFechas` conserva las asignaciones que había, aparece el aviso del titular con fechas de un solo día y, al vaciarlas, la orden se guarda y el mes abre.
+
+## 2026-12-18 · Publicar en IIS, dentro del sitio del puerto 80
+
+Lo pidió el dueño del proyecto: una dirección sin puerto, `/informes-medicos`, como otro sistema del mismo servidor.
+
+| Qué | Por qué |
+|---|---|
+| `publicar-iis.ps1` compila, copia y reinicia, sin administrador | Es lo que se repite con cada versión |
+| `configurar-iis.ps1` crea el grupo y la aplicación, como administrador | Se hace una sola vez |
+| Las migraciones se aplican a mano. Si falta una, el script dice cuál y no copia nada | Se decidió así. Una versión nueva sobre tablas viejas fallaría delante de los usuarios |
+| Las pantallas buscan la API en la carpeta donde se publicaron | Antes la buscaban en la raíz del servidor, que es de otro sitio |
+| La carpeta se dice al publicar; si no, es la raíz | La demostración y el desarrollo siguen igual |
+| Los datos del primer administrador se piden y no se guardan | Antes quedaban en un archivo que había que acordarse de limpiar |
+
+**Cómo se comprobó**
+
+- 231 pruebas de la API y 189 de las pantallas. La nueva de las pantallas falló antes del cambio. La API no necesitó cambios: cuatro pruebas la ponen dentro de una carpeta.
+- En el servidor Windows, con SQL Server real y una base temporal: publicar, detenerse por migraciones pendientes, aplicarlas, actualizar y recorrer desde crear una empresa hasta ver el reporte sumado. Edge dibuja la pantalla de entrada.
+- El script de IIS se probó primero contra un IIS simulado y después en el real: las pantallas cargan, los datos piden sesión, `PUT` pasa y el sitio lee la base.
+
+**Pendiente**
+
+- HTTPS, copias de seguridad de la base y pasar a .NET 10.0.16; el servidor tiene 10.0.15.
+
 ## 2026-12-18 · El administrador llena por un médico
 
 El dueño del proyecto lo confirmó. Cambia lo que decía la entrada de abajo: ya no hay nada que el administrador no pueda hacer.

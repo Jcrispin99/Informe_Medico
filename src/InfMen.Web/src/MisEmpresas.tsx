@@ -1,6 +1,6 @@
 import { Anillo, type Tono } from './Anillo';
 import { Fila, iniciales } from './Fila';
-import { dia, mesLargo, mesPorReportar, vencio } from './fechas';
+import { dia, mesActual, mesLargo, mesPorReportar, vencio } from './fechas';
 import { Esperando, Marco } from './Marco';
 import { ir } from './ruta';
 import { useSesion } from './sesion';
@@ -21,10 +21,10 @@ function titular(pendientes: number, total: number) {
   return pendientes === 1 ? 'Te falta enviar 1 reporte' : `Te falta enviar ${pendientes} reportes`;
 }
 
-/** Lo que falta enviar de cualquier mes y lo ya enviado del último. */
+/** Lo que falta enviar de cualquier mes y lo ya enviado del último y del actual. */
 async function reunir(leer: (ruta: string) => Promise<EntregaResumen[]>) {
-  const [pendientes, delMes] = await Promise.all([leer('entregas'), leer(`entregas?mes=${mesPorReportar()}`)]);
-  return [...pendientes, ...delMes.filter((e) => !porEnviar(e))];
+  const [pendientes, ultimo, actual] = await Promise.all([leer('entregas'), leer(`entregas?mes=${mesPorReportar()}`), leer(`entregas?mes=${mesActual()}`)]);
+  return [...pendientes, ...[...ultimo, ...actual].filter((e) => !porEnviar(e))];
 }
 
 export function MisEmpresas() {

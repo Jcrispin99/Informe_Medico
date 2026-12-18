@@ -256,23 +256,9 @@ Si el divisor es 0, se muestra «—».
 - Cambiar valores ya enviados o cerrados.
 - Guardar un RUC mal escrito o que ya exista. Se revisan los 11 dígitos y el último, que se calcula con los otros diez.
 
-**Lo que el sistema avisa, pero deja pasar**
+**Lo que el sistema no compara**
 
-El médico corrige o escribe por qué está bien. El supervisor ve esa explicación.
-
-| # | Aviso si... | Puede ser correcto cuando... |
-|---|---|---|
-| A1 | 1.3.2 programados es mayor que 1.3.1 cesados | Se citó a cesados del mes anterior |
-| A2 | 1.3.3 ejecutados es mayor que 1.3.2 programados | Se atendió a citados del mes anterior |
-| A3 | 2.1.1, 2.2.1, 2.3.1, 2.4.1 o 2.5.1 supera el total de exámenes preocupacionales | La aptitud se emite en otro mes |
-| A4 | 2.1.2, 2.1.3, 2.2.2, 2.2.3, 2.3.2, 2.4.2, 2.4.3 o 2.5.2 supera el total de exámenes anuales | Hubo controles fuera del examen anual |
-| A5 | 3.1, cualquier 4.x, o 4.1 + 4.2 supera 0.2 | Casi nunca: revisar |
-| A6 | 3.2 + 3.3 es mayor que 3.1 | Casi nunca: revisar |
-| A7 | Hay días de descanso y 6.6 es 0 | El descanso empezó el mes anterior |
-| A8 | 6.3 es mayor que 0 y 8.1 es 0 | El accidente fue en un mes anterior |
-| A9 | 0.2 cambió más de 30 % frente al mes anterior | Hubo ingreso o cese masivo |
-
-Los avisos que usan datos de toda la empresa se revisan sobre el consolidado, no sobre la entrega de un solo médico.
+Los números son libres: no se revisa si cuadran entre sí ni con el mes anterior, y no se pide ninguna explicación. Si algo parece raro, quien supervisa devuelve la entrega con una nota. Por eso un porcentaje calculado puede pasar de 100 %.
 
 ---
 
@@ -283,7 +269,7 @@ Entrega de cada médico:   Borrador ──> Enviada ──> (Devuelta ──> En
 Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
 ```
 
-1. Al empezar el mes siguiente, el sistema abre el reporte de cada empresa activa con orden de servicio, y una entrega por cada médico que estuvo asignado algún día del mes. El supervisor también puede abrir el mes, o uno anterior.
+1. Desde el primer día del mes, el sistema abre el reporte de cada empresa activa con orden de servicio, y una entrega por cada médico asignado algún día del mes. Así se llena durante el mes y hasta el día 5 del siguiente. Revisa cada hora: una orden o un médico que se cargan tarde entran en la siguiente revisión. El supervisor también puede abrir el mes en el momento, o uno anterior.
 2. Cada médico llena su entrega. Se guarda sola como borrador.
 3. El médico la envía y ya no puede cambiarla.
 4. Cuando todas están enviadas, el reporte pasa a **En revisión**.
@@ -329,12 +315,11 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
 | **Empresa** | Razón social, nombre comercial, RUC, logo, dirección, correo, teléfono, persona de contacto, activa | RUC único. No se borra, se desactiva |
 | **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | Una sola vigente por empresa |
 | **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único. El rol no cambia: si alguien cambia de función, se le crea otra cuenta |
-| **Asignación** | Médico, empresa, desde, hasta | El titular debe estar asignado hasta que termine su orden. Un mismo médico no se asigna dos veces en las mismas fechas |
+| **Asignación** | Médico, empresa, y desde y hasta, opcionales | Sin fechas, el médico atiende siempre. El titular debe estar asignado hasta que termine su orden. Un mismo médico no se asigna dos veces en las mismas fechas |
 | **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
 | **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
 | **Valor** | Entrega, indicador, cantidad, detalle | Único por entrega e indicador. Un campo vacío no se guarda: así no se confunde con 0 |
-| **Explicación** | Entrega, aviso, texto | Una por aviso. Sin ella no se envía lo que no cuadra |
 | **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita. Los valores se anotan desde la primera devolución, no durante el primer borrador. Los que pone el administrador, siempre |
 
 El consolidado **se calcula** a partir de las entregas y no se guarda aparte. Así nunca queda distinto de lo que pusieron los médicos.
@@ -349,7 +334,7 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 | P2 | Mis empresas del mes | Médico | Qué le falta: sin empezar, borrador (45 de 71), enviada o devuelta |
 | P3 | **Llenado mensual** | Médico | La pantalla principal |
 | P4 | Tablero del mes | Supervisor y administrador | Qué empresas faltan y quién está atrasado |
-| P5 | Consolidado | Supervisor y administrador | Columna por médico, total, avisos, y botones para devolver o cerrar |
+| P5 | Consolidado | Supervisor y administrador | Columna por médico, total, y botones para devolver o cerrar |
 | P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
 | P7 | Empresas | Supervisor y administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
@@ -362,7 +347,7 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 - Pasar de un campo a otro con Enter o Tab, sin usar el ratón.
 - Guardado automático, con la hora del último guardado.
 - La ayuda «qué contar» de la sección 4 junto a cada indicador.
-- Antes de enviar, un resumen con vacíos y avisos que lleva directo al campo.
+- Antes de enviar, un resumen de lo que falta, que lleva directo al campo.
 
 ---
 
@@ -403,7 +388,7 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 *Lista cuando:* I3 a I6 están cargados y cada médico ve solo sus empresas.
 *Avance (2026-12-18):* lista, en la API y en las pantallas. Falta cargar los datos reales. El catálogo se corrige en el código hasta que el médico lo valide (Q8 a Q18): no tiene pantalla.
 
-**Etapa 4. Llenado.** P2 y P3, con reglas, avisos y envío.
+**Etapa 4. Llenado.** P2 y P3, con reglas y envío.
 *Lista cuando:* un médico completa y envía un mes real.
 *Avance (2026-12-18):* lista para usarse, recorrida con datos inventados. Falta el mes real.
 

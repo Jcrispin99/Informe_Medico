@@ -14,7 +14,7 @@ public static class EmpresaConsultas
         if (yo.Supervisa()) return empresas;
 
         var id = yo.Id();
-        return empresas.Where(e => e.Asignaciones.Any(a => a.MedicoId == id && a.Desde <= hoy && (a.Hasta == null || a.Hasta >= hoy)));
+        return empresas.Where(e => e.Asignaciones.Any(a => a.MedicoId == id && (a.Desde == null || a.Desde <= hoy) && (a.Hasta == null || a.Hasta >= hoy)));
     }
 
     public static Task<List<EmpresaResumen>> ResumirAsync(this IQueryable<Empresa> empresas, DateOnly hoy, CancellationToken cancelacion) =>

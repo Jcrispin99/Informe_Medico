@@ -113,12 +113,15 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
             v.HasOne<Indicador>().WithMany().HasForeignKey(x => x.IndicadorId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelo.Entity<Explicacion>(e =>
+        // Ya no se usa. Sigue aquí para no pedir una migración solo por esto: se puede quitar en la próxima que haga falta.
+        modelo.Entity("Explicacion", e =>
         {
             e.ToTable("Explicaciones");
-            e.HasKey(x => new { x.EntregaId, x.Regla });
-            e.Property(x => x.Regla).HasMaxLength(5);
-            e.Property(x => x.Texto).HasMaxLength(Explicacion.LargoTexto);
+            e.Property<int>("EntregaId");
+            e.Property<string>("Regla").HasMaxLength(5);
+            e.Property<string>("Texto").IsRequired().HasMaxLength(500);
+            e.HasKey("EntregaId", "Regla");
+            e.HasOne(typeof(Entrega)).WithMany().HasForeignKey("EntregaId");
         });
 
         modelo.Entity<Movimiento>(m =>

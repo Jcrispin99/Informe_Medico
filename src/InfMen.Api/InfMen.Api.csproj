@@ -18,13 +18,15 @@
     <ProjectReference Include="..\InfMen.Dominio\InfMen.Dominio.csproj" />
   </ItemGroup>
 
-  <!-- Al publicar, arma las pantallas de React y las deja en wwwroot. Necesita Node. Con -p:SinWeb=true publica solo la API. -->
+  <!-- Al publicar, arma las pantallas de React y las deja en wwwroot. Necesita Node. Con -p:SinWeb=true publica solo la API.
+       Si no van en la raíz del sitio, -p:CarpetaWeb=/carpeta/ dice dónde; queda escrito en las pantallas. -->
   <Target Name="IncluirWeb" AfterTargets="ComputeFilesToPublish" Condition="'$(SinWeb)' != 'true'">
     <PropertyGroup>
       <Web>$(MSBuildProjectDirectory)/../InfMen.Web/</Web>
+      <CarpetaWeb Condition="'$(CarpetaWeb)' == ''">/</CarpetaWeb>
     </PropertyGroup>
     <Exec WorkingDirectory="$(Web)" Command="npm ci --no-fund --no-audit" />
-    <Exec WorkingDirectory="$(Web)" Command="npm run build" />
+    <Exec WorkingDirectory="$(Web)" Command="npm run build -- --base=$(CarpetaWeb)" />
     <ItemGroup>
       <ArchivoWeb Include="$(Web)dist/**" />
       <ResolvedFileToPublish Include="@(ArchivoWeb->'%(FullPath)')" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />

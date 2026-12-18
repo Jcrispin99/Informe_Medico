@@ -16,7 +16,7 @@ public sealed class OrdenServicio
     }
 
     internal OrdenServicio(string? numero, Periodo periodo, int titularId)
-        : this(NumeroValido(numero), periodo.Desde, periodo.Hasta, titularId) { }
+        : this(NumeroValido(numero), FechaValida(periodo), periodo.Hasta, titularId) { }
 
     public int Id { get; private set; }
     public int EmpresaId { get; private set; }
@@ -31,7 +31,9 @@ public sealed class OrdenServicio
     internal Periodo Periodo => new(FechaContratacion, FechaFin);
 
     internal void Cambiar(string? numero, Periodo periodo, int titularId) =>
-        (Numero, FechaContratacion, FechaFin, TitularId) = (NumeroValido(numero), periodo.Desde, periodo.Hasta, titularId);
+        (Numero, FechaContratacion, FechaFin, TitularId) = (NumeroValido(numero), FechaValida(periodo), periodo.Hasta, titularId);
+
+    private static DateOnly FechaValida(Periodo periodo) => periodo.Desde ?? throw new ReglaIncumplidaException("Falta la fecha de contratación.");
 
     private static string NumeroValido(string? numero) => Texto.Obligatorio(numero, "el número de orden", LargoNumero);
 }

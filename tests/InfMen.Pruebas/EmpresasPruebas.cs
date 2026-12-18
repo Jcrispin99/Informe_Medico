@@ -204,12 +204,15 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     [InlineData(0, 0, true)]
     [InlineData(-5, -1, false)]
     [InlineData(1, null, false)]
-    public async Task El_medico_solo_ve_las_empresas_que_tiene_asignadas_hoy(int desde, int? hasta, bool laVe)
+    [InlineData(null, null, true)]
+    [InlineData(null, -1, false)]
+    public async Task El_medico_solo_ve_las_empresas_que_tiene_asignadas_hoy(int? desde, int? hasta, bool laVe)
     {
         var (medico, cliente) = await api.Entrar(Rol.Medico);
         var (suya, ajena) = (await Crear(), await Crear());
         await _admin.PutAsync($"/api/empresas/{suya.Id}/logo", Archivo(Png));
-        await (await Asignar(suya.Id, medico, Hoy.AddDays(desde), hasta is { } dias ? Hoy.AddDays(dias) : null)).Leer<EmpresaDetalle>();
+        static DateOnly? Dentro(int? dias) => dias is { } d ? Hoy.AddDays(d) : null;
+        await (await Asignar(suya.Id, medico, Dentro(desde), Dentro(hasta))).Leer<EmpresaDetalle>();
 
         var lista = await (await cliente.GetAsync("/api/empresas")).Leer<List<EmpresaResumen>>();
         var esperado = laVe ? HttpStatusCode.OK : HttpStatusCode.NotFound;
@@ -258,11 +261,25 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         await Asignar(empresa, medico, Dia(3, 31)).Rechaza(HttpStatusCode.BadRequest, "ya está asignado");
         await Asignar(empresa, medico, Dia(5, 2), Dia(5, 1)).Rechaza(HttpStatusCode.BadRequest, "fecha de fin");
-        await Asignar(empresa, medico, null).Rechaza(HttpStatusCode.BadRequest, "fecha de inicio");
+        await Asignar(empresa, medico, null).Rechaza(HttpStatusCode.BadRequest, "ya está asignado");
         await (await Asignar(empresa, otro, Dia(1, 1))).Leer<EmpresaDetalle>();
         var final = await (await Asignar(empresa, medico, Dia(4, 1))).Leer<EmpresaDetalle>();
 
         Assert.Equal(3, final.Medicos.Count);
+    }
+
+    [Fact]
+    public async Task Sin_fechas_el_medico_atiende_siempre_y_puede_ser_titular()
+    {
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+        var empresa = (await Crear()).Id;
+
+        var asignado = (await (await Asignar(empresa, medico, null)).Leer<EmpresaDetalle>()).Medicos.Single();
+        var conOrden = await (await Ordenar(empresa, "OS-1", medico, Dia(1, 1))).Leer<EmpresaDetalle>();
+
+        Assert.Null(asignado.Desde);
+        Assert.Null(asignado.Hasta);
+        Assert.Equal(medico, conOrden.Ordenes.Single().Titular.Id);
     }
 
     [Fact]
@@ -336,7 +353,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     }
 
     [Fact]
-    public async Task El_numero_de_orden_es_obligatorio_y_no_se_repite_en_la_empresa()
+    public async Task El_numero_y_la_fecha_de_la_orden_son_obligatorios_y_el_numero_no_se_repite_en_la_empresa()
     {
         var (empresa, titular) = await CrearConTitular();
         var (otra, otroTitular) = await CrearConTitular();
@@ -344,6 +361,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         await Ordenar(empresa.Id, "os-1", titular, Dia(7, 1)).Rechaza(HttpStatusCode.Conflict, "OS-1");
         await Ordenar(empresa.Id, " ", titular, Dia(7, 1)).Rechaza(HttpStatusCode.BadRequest, "número de orden");
+        await Ordenar(empresa.Id, "OS-2", titular, null).Rechaza(HttpStatusCode.BadRequest, "fecha de contratación");
         Assert.Equal(HttpStatusCode.OK, (await Ordenar(otra.Id, "OS-1", otroTitular, Dia(1, 1))).StatusCode);
     }
 

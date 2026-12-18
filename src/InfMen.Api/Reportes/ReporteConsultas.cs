@@ -24,7 +24,6 @@ public static class ReporteConsultas
             .Include(r => r.CerradoPor)
             .Include(r => r.Entregas).ThenInclude(e => e.Medico)
             .Include(r => r.Entregas).ThenInclude(e => e.Valores)
-            .Include(r => r.Entregas).ThenInclude(e => e.Explicaciones)
             .AsSplitQuery();
 
     /// <summary>El médico ve los reportes en que participa y los de las empresas que tiene asignadas hoy.</summary>
@@ -78,14 +77,12 @@ public static class ReporteConsultas
 
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
         var consolidado = new Consolidado(reporte, catalogo);
-        var anterior = await db.ConsolidadoAnteriorAsync(reporte, catalogo, cancelacion);
         return new ReporteDetalle(
             reporte.Id, Empresa(reporte), reporte.Mes.ToString(), reporte.Mes.Limite, reporte.OrdenNumero, reporte.Estado, reporte.CerradoPor?.Nombre, reporte.CerradoEl,
             Avances(reporte, catalogo, e => e.Valores.Count),
             [.. consolidado.Lineas.Select(l => new LineaDto(
                 l.Indicador.Codigo, l.Total, [.. l.Partes.Select(p => new ParteDto(p.Entrega.MedicoId, p.Entrega.Medico.Nombre, p.Valor.Cantidad, p.Valor.Detalle))]))],
-            consolidado.Calculados,
-            [.. consolidado.Avisos(anterior?.Trabajadores).Select(a => new AvisoDeReporte(a.Regla, a.Mensaje, a.Codigos, Explicaciones(reporte, a.Regla)))]);
+            consolidado.Calculados);
     }
 
     public static async Task<List<MovimientoDto>> HistorialAsync(this InfMenDb db, int id, CancellationToken cancelacion) =>
@@ -113,11 +110,4 @@ public static class ReporteConsultas
             .Select(e => new Avance(
                 e.Id, new MedicoDto(e.MedicoId, e.Medico.Nombre, e.Medico.Activo), reporte.EsTitular(e), e.Estado,
                 llenos(e), catalogo.QueLlena(reporte.EsTitular(e)).Count, e.EnviadaEl, e.Observacion))];
-
-    private static List<ExplicacionDto> Explicaciones(Reporte reporte, string regla) =>
-        [.. from entrega in reporte.Entregas
-            where entrega.Estado != EstadoEntrega.Retirada
-            from explicacion in entrega.Explicaciones
-            where explicacion.Regla == regla
-            select new ExplicacionDto(entrega.Medico.Nombre, explicacion.Texto)];
 }

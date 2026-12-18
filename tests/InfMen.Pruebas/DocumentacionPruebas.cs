@@ -58,7 +58,7 @@ public sealed class DocumentacionPruebas(ApiDePrueba api) : IClassFixture<ApiDeP
         await (await ana.PutAsync($"{entrega}/valores", JsonContent.Create(esquemas["ValoresDatos"]!["examples"]![0]))).Leer<JsonNode>();
         await (await Con(ana, $"{entrega}/sin-actividad", "SinActividadDatos")).Leer<JsonNode>();
         await (await ana.PostAsJsonAsync($"{entrega}/sin-actividad", new { })).Leer<JsonNode>();
-        await (await Con(ana, $"{entrega}/enviar", "EnviarDatos")).Leer<JsonNode>();
+        await (await ana.PostAsync($"{entrega}/enviar", null)).Leer<JsonNode>();
         await (await supervisor.PostAsync($"/api/reportes/{reporte["id"]}/cerrar", null)).Leer<JsonNode>();
         await (await Con(supervisor, $"/api/reportes/{reporte["id"]}/reabrir", "MotivoDatos")).Leer<JsonNode>();
     }

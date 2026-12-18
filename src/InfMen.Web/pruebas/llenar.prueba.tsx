@@ -5,16 +5,10 @@ import { App } from '../src/App';
 import type { Entrega, ValorNuevo } from '../src/tipos';
 import { CATALOGO, entrarComo, entrega, Rechazo, servidor, tablero } from './servidor';
 
-/** Una API que guarda de verdad lo que le mandan, y avisa si 1.3.2 pasa a 1.3.1. */
+/** Una API que guarda de verdad lo que le mandan. */
 function conEntrega(inicial: Entrega = entrega()) {
   let actual = inicial;
-  const numero = (codigo: string) => actual.valores.find((v) => v.codigo === codigo)?.cantidad ?? 0;
-  const poner = (cambios: Partial<Entrega>) => {
-    actual = { ...actual, ...cambios };
-    const raro = numero('1.3.2') > numero('1.3.1');
-    actual = { ...actual, avisos: raro ? [{ regla: 'A1', mensaje: 'Hay más programados que cesados.', codigos: ['1.3.2', '1.3.1'], explicacion: null }] : [] };
-    return actual;
-  };
+  const poner = (cambios: Partial<Entrega>) => (actual = { ...actual, ...cambios });
   return servidor({
     'GET catalogo': CATALOGO, 'GET entregas/7': () => poner({}),
     'PUT entregas/7/valores': ({ valores }: { valores: ValorNuevo[] }) => poner({ valores: actual.valores.map((v) => ({ ...v, ...valores.find((n) => n.codigo === v.codigo) })) }),
@@ -116,21 +110,18 @@ describe('llenar el mes', () => {
     expect(campo('Programados')).toHaveFocus();
   });
 
-  test('lo que no cuadra se explica junto al campo y después se puede enviar', async () => {
+  test('los números son libres: no tienen que cuadrar entre sí para enviar', async () => {
     const pedidos = conEntrega(COMPLETA);
     await abrir();
     await userEvent.click(seccion(/Exámenes/));
     await userEvent.clear(campo('Programados'));
     await userEvent.type(campo('Programados'), '5');
     await userEvent.tab();
-    const porque = await screen.findByRole('textbox', { name: /Hay más programados que cesados/ });
-    expect(seccion(/Exámenes/)).toHaveTextContent('No cuadra');
-    expect(screen.getByText(/Hay 1 número que no cuadra/)).toBeVisible();
-    expect(boton('Enviar a revisión')).toBeDisabled();
-    await userEvent.type(porque, 'Se citó a cesados de octubre');
+    expect(await screen.findByText(/^Guardado a las/)).toBeVisible();
+    expect(seccion(/Exámenes/)).toHaveTextContent('Listo');
     await userEvent.click(boton('Enviar a revisión'));
     expect(await screen.findByText(/te lo devolverán con una nota/)).toBeVisible();
-    expect(pedidos.at(-1)).toEqual(['POST entregas/7/enviar', { explicaciones: { A1: 'Se citó a cesados de octubre' } }]);
+    expect(pedidos.map(([ruta]) => ruta)).toEqual(['PUT entregas/7/valores', 'POST entregas/7/enviar']);
     expect(campo('Programados')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Enviar a revisión' })).toBeNull();
   });

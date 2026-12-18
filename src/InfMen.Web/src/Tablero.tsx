@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Anillo, type Tono } from './Anillo';
 import { Examenes } from './Examenes';
-import { mesLargo, mesPorReportar, moverMes, nombreDeMes } from './fechas';
+import { mesActual, mesLargo, moverMes, nombreDeMes } from './fechas';
 import { Fila, iniciales } from './Fila';
 import { Logo } from './Logo';
 import { Esperando, Marco } from './Marco';
-import { abrirReporte } from './ReporteSumado';
 import { Revision } from './Revision';
 import { useSesion } from './sesion';
-import type { EmpresaBreve, ExamenesDelMes, ReporteResumen, Tablero as DatosDelMes } from './tipos';
+import type { EmpresaBreve, ExamenesDelMes, Reporte, ReporteResumen, Tablero as DatosDelMes } from './tipos';
 import { mensajeDe, useDatos } from './useDatos';
 
 /** Una empresa en el tablero, tenga reporte o no. */
@@ -81,7 +80,7 @@ function CambiarMes({ mes }: { mes: string }) {
   const enlace = (destino: string, flecha: string) => <a href={`#/mes/${destino}`} aria-label={`Ver ${nombreDeMes(destino)}`}>{flecha}</a>;
   return (
     <div className="cambiar-mes">
-      {enlace(moverMes(mes, -1), '‹')}<strong>{mesLargo(mes)}</strong>{mes < mesPorReportar() && enlace(moverMes(mes, 1), '›')}
+      {enlace(moverMes(mes, -1), '‹')}<strong>{mesLargo(mes)}</strong>{mes < mesActual() && enlace(moverMes(mes, 1), '›')}
     </div>
   );
 }
@@ -95,7 +94,7 @@ function ExamenesHasta({ mes }: { mes: string }) {
 
 function Detalle({ id, alCambiar }: { id: number; alCambiar: () => void }) {
   const { api } = useSesion();
-  const { datos, error, poner } = useDatos(() => abrirReporte(api, id), [api, id]);
+  const { datos, error, poner } = useDatos(() => api.leer<Reporte>(`reportes/${id}`), [api, id]);
   if (!datos) return <p role="status" className="suave">{error || 'Cargando…'}</p>;
-  return <Revision {...datos} alCambiar={(reporte) => { poner({ ...datos, reporte }); alCambiar(); }} />;
+  return <Revision reporte={datos} alCambiar={(nuevo) => { poner(nuevo); alCambiar(); }} />;
 }

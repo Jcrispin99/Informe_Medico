@@ -95,10 +95,9 @@ public sealed class Reporte
         Guardar(entrega, vacios.Select(i => new ValorNuevo(i.Codigo, 0, null)), catalogo, autor);
     }
 
-    public void Enviar(
-        Entrega entrega, IReadOnlyDictionary<string, string?> explicaciones, CatalogoVigente catalogo, long? trabajadoresMesAnterior, Autor autor)
+    public void Enviar(Entrega entrega, CatalogoVigente catalogo, Autor autor)
     {
-        entrega.Enviar(catalogo.QueLlena(EsTitular(entrega)), trabajadoresMesAnterior, explicaciones, autor.Cuando);
+        entrega.Enviar(catalogo.QueLlena(EsTitular(entrega)), autor.Cuando);
         Anotar(new Movimiento(Accion.Enviada, autor) { MedicoId = entrega.MedicoId });
     }
 

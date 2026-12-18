@@ -37,14 +37,14 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
         return (empresa, [.. lista]);
     }
 
-    protected async Task<Medico> Contratar(int empresa, DateOnly desde, DateOnly? hasta = null)
+    protected async Task<Medico> Contratar(int empresa, DateOnly? desde, DateOnly? hasta = null)
     {
         var (id, cliente) = await Api.Entrar(Rol.Medico);
         await Asignar(empresa, id, desde, hasta);
         return new Medico(id, cliente);
     }
 
-    protected async Task Asignar(int empresa, int medico, DateOnly desde, DateOnly? hasta = null) =>
+    protected async Task Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null) =>
         await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta))).Leer<EmpresaDetalle>();
 
     protected async Task<List<MovimientoDto>> Historial(int reporte) =>
@@ -66,8 +66,7 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
     protected static Task<HttpResponseMessage> Guardar(Medico medico, int entrega, params (string Codigo, int? Cantidad)[] valores) =>
         medico.Cliente.PutAsJsonAsync($"/api/entregas/{entrega}/valores", new ValoresDatos([.. valores.Select(v => new ValorNuevo(v.Codigo, v.Cantidad, null))]));
 
-    protected static Task<HttpResponseMessage> Enviar(Medico medico, int entrega, params (string Regla, string Texto)[] explicaciones) =>
-        medico.Cliente.PostAsJsonAsync($"/api/entregas/{entrega}/enviar", new EnviarDatos(explicaciones.ToDictionary(e => e.Regla, e => (string?)e.Texto)));
+    protected static Task<HttpResponseMessage> Enviar(Medico medico, int entrega) => medico.Cliente.PostAsync($"/api/entregas/{entrega}/enviar", null);
 
     protected static Task<HttpResponseMessage> SinActividad(Medico medico, int entrega, int? seccion = null) =>
         medico.Cliente.PostAsJsonAsync($"/api/entregas/{entrega}/sin-actividad", new SinActividadDatos(seccion));

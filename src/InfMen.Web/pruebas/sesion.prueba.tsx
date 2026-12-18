@@ -1,12 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { App } from '../src/App';
 import { iniciales } from '../src/Fila';
-import { entrarComo, Rechazo, resumen, servidor, sesion } from './servidor';
+import { entrarComo, estando, Rechazo, resumen, servidor, sesion } from './servidor';
 
-const VACIO = { 'GET entregas': [], [`GET entregas?mes=${new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 7)}`]: [] };
+const VACIO = { 'GET entregas': [], 'GET entregas?mes=2026-11': [], 'GET entregas?mes=2026-12': [] };
+const sinEmpresas = () => screen.findByRole('heading', { name: 'Todavía no tienes empresas por llenar' });
 const escribir = async (campo: string, texto: string) => userEvent.type(screen.getByLabelText(campo), texto);
+
+beforeEach(() => { estando('2026-12-18T15:00:00Z'); });
 
 test('entra con correo y clave, y la sesión sigue al recargar', async () => {
   const pedidos = servidor({ ...VACIO, 'POST sesion': sesion('Medico') });
@@ -14,7 +17,8 @@ test('entra con correo y clave, y la sesión sigue al recargar', async () => {
   await escribir('Correo', 'ana@infmen.test');
   await escribir('Clave', 'secreta');
   await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-  expect(await screen.findByText(/Ana Ruiz/)).toBeVisible();
+  expect(await sinEmpresas()).toBeVisible();
+  expect(screen.getByText(/Ana Ruiz/)).toBeVisible();
   expect(pedidos).toEqual([['POST sesion', { correo: 'ana@infmen.test', clave: 'secreta' }]]);
   expect(sessionStorage.getItem('infmen.sesion')).toContain('"token":"t"');
 });
@@ -34,7 +38,8 @@ test('salir borra la sesión', async () => {
   entrarComo('Medico');
   servidor(VACIO);
   render(<App />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Salir' }));
+  await sinEmpresas();
+  await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeVisible();
   expect(sessionStorage.getItem('infmen.sesion')).toBeNull();
 });
@@ -80,19 +85,15 @@ test('el médico ve primero lo que falta, con su plazo y lo que le escribieron',
   entrarComo('Medico');
   servidor({
     'GET entregas': [resumen(), resumen({ id: 8, llenos: 0, empresa: { id: 2, razonSocial: 'Pesquera' }, limite: '2020-12-05' }), resumen({ id: 9, estado: 'Devuelta', observacion: 'Revisa los aptos', empresa: { id: 3, razonSocial: 'Textiles' } })],
-    ...Object.fromEntries(Object.keys(VACIO).slice(1).map((ruta) => [ruta.replace(/\d{4}-\d\d/, mesAnterior()), [resumen(), resumen({ id: 10, estado: 'Enviada', empresa: { id: 4, razonSocial: 'Valle' } })]])),
+    'GET entregas?mes=2026-11': [resumen(), resumen({ id: 10, estado: 'Enviada', empresa: { id: 4, razonSocial: 'Valle' } })],
+    'GET entregas?mes=2026-12': [resumen({ id: 11, mes: '2026-12' }), resumen({ id: 12, mes: '2026-12', estado: 'Enviada', empresa: { id: 4, razonSocial: 'Valle' } })],
   });
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Te falta enviar 3 reportes' })).toBeVisible();
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'Minera Ejemplo S.A.C.noviembre de 2026, hasta el 5 de diciembre2 de 4', 'Pesqueranoviembre de 2026, venció el 5 de diciembreSin empezar',
-    'Textilesnoviembre de 2026, hasta el 5 de diciembreTe la devolvieronTe escribieron: «Revisa los aptos»', 'Vallenoviembre de 2026Enviada',
+    'Textilesnoviembre de 2026, hasta el 5 de diciembreTe la devolvieronTe escribieron: «Revisa los aptos»', 'Vallenoviembre de 2026Enviada', 'Vallediciembre de 2026Enviada',
   ]);
   await userEvent.click(screen.getByRole('button', { name: /Minera/ }));
   expect(location.hash).toBe('#/entrega/7');
 });
-
-function mesAnterior() {
-  const peru = new Date(Date.now() - 5 * 3_600_000);
-  return new Date(Date.UTC(peru.getUTCFullYear(), peru.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-}

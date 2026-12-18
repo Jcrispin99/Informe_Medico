@@ -32,7 +32,7 @@ button:disabled, input:disabled, textarea:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px; }
 
 .suave { color: var(--suave); }
-p.atento, span.atento, small.atento { color: var(--ambar-claro); }
+span.atento, small.atento { color: var(--ambar-claro); }
 .error { color: var(--ambar-claro); font-weight: 600; }
 
 /* --- La pantalla */
@@ -169,10 +169,6 @@ textarea { resize: vertical; }
 .cantidad.atento:placeholder-shown, .cantidad.atento[value=''] { background: var(--noche); }
 .detalle { background: var(--petroleo); }
 .detalle::placeholder { color: #8FB4BE; }
-.explicar { padding: 14px 18px 18px; border-radius: 16px; background: var(--ambar); color: var(--noche); display: flex; flex-direction: column; gap: 8px; }
-.explicar strong { display: block; }
-.explicar textarea { width: 100%; padding: 10px 14px; border: 0; border-radius: 10px; background: #FFF1D9; color: var(--noche); }
-.explicar :focus-visible { outline-color: var(--noche); }
 .aviso { padding: 14px 18px; border: 1px solid var(--ambar); border-radius: 16px; color: var(--ambar-claro); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 
 /* --- El reporte sumado */

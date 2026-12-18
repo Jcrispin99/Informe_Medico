@@ -22,6 +22,9 @@ export function servidor(rutas: Rutas) {
   return pedidos;
 }
 
+/** Deja quieta la fecha, pero no los relojes: las pantallas siguen respondiendo. */
+export const estando = (instante: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(instante) });
+
 export const sesion = (rol: Rol, vence = '2099-01-01T00:00:00Z'): Sesion => ({ token: 't', vence, usuario: { nombre: 'Ana Ruiz', correo: 'ana@infmen.test', rol } });
 export const entrarComo = (rol: Rol) => sessionStorage.setItem('infmen.sesion', JSON.stringify(sesion(rol)));
 
@@ -37,7 +40,7 @@ export const resumen = (cambios: Partial<EntregaResumen> = {}): EntregaResumen =
   id: 7, reporteId: 3, empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, mes: '2026-11', limite: '2099-12-05', estado: 'Borrador', esTitular: true, llenos: 2, total: 4, observacion: null, ...cambios,
 });
 export const entrega = (cambios: Partial<Entrega> = {}): Entrega => ({
-  ...resumen(), medico: 'Ana Ruiz', avisos: [],
+  ...resumen(), medico: 'Ana Ruiz',
   valores: [['0.2', 208], ['1.3.1', 3], ['1.3.2', null], ['5.10', null]].map(([codigo, cantidad]) => ({ codigo, cantidad, detalle: null, mesAnterior: 4 })) as Entrega['valores'], ...cambios,
 });
 
@@ -48,7 +51,7 @@ export const LUIS = avance({ id: 8, medico: { id: 21, nombre: 'Luis Soto', activ
 
 export const reporte = (cambios: Partial<Reporte> = {}): Reporte => ({
   id: 3, empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, mes: '2026-11', limite: '2026-12-05', ordenNumero: 'OS-15', estado: 'EnRevision', cerradoPor: null, cerradoEl: null,
-  entregas: [avance(), LUIS], calculados: [{ nombre: 'Cumplimiento de retiro', unidad: '%', valor: 66.7 }, { nombre: 'Total de días', unidad: 'días', valor: null }], avisos: [],
+  entregas: [avance(), LUIS], calculados: [{ nombre: 'Cumplimiento de retiro', unidad: '%', valor: 66.7 }, { nombre: 'Total de días', unidad: 'días', valor: null }],
   indicadores: [
     { codigo: '0.2', total: 1208, partes: [{ medicoId: 20, medico: 'Ana Ruiz', cantidad: 1208, detalle: null }] },
     { codigo: '1.3.1', total: 25, partes: [{ medicoId: 20, medico: 'Ana Ruiz', cantidad: 10, detalle: null }, { medicoId: 21, medico: 'Luis Soto', cantidad: 15, detalle: null }] },

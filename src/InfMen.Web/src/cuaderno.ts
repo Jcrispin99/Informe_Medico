@@ -1,9 +1,9 @@
 import { type Api, ErrorApi } from './api';
-import { type Escrito, type Escritos, type Explicaciones, explicacionDe, listos, paraGuardar, trasGuardar } from './hoja';
+import { type Escrito, type Escritos, listos, paraGuardar, trasGuardar } from './hoja';
 import type { Entrega } from './tipos';
 
 export interface Pagina {
-  entrega: Entrega; escritos: Escritos; explicaciones: Explicaciones;
+  entrega: Entrega; escritos: Escritos;
   ocupado: boolean; guardadoEl: Date | null; error: string | null;
 }
 
@@ -20,7 +20,7 @@ export class Cuaderno {
   private enCurso: Promise<boolean> | null = null;
 
   constructor(private readonly api: Api, entrega: Entrega) {
-    this.pagina = { entrega, escritos: {}, explicaciones: {}, ocupado: false, guardadoEl: null, error: null };
+    this.pagina = { entrega, escritos: {}, ocupado: false, guardadoEl: null, error: null };
   }
 
   leer = () => this.pagina;
@@ -37,10 +37,6 @@ export class Cuaderno {
     this.programar(ESPERA);
   }
 
-  explicar(regla: string, texto: string) {
-    this.poner({ explicaciones: { ...this.pagina.explicaciones, [regla]: texto } });
-  }
-
   /** Falso si algo no se pudo guardar. */
   guardar = (): Promise<boolean> => {
     clearTimeout(this.reloj);
@@ -48,12 +44,9 @@ export class Cuaderno {
     return this.enCurso;
   };
 
-  sinActividad = (seccion: number) => this.pedir('sin-actividad', () => ({ seccion }));
+  sinActividad = (seccion: number) => this.pedir('sin-actividad', { seccion });
 
-  enviar = () => this.pedir('enviar', () => {
-    const { entrega, explicaciones } = this.pagina;
-    return { explicaciones: Object.fromEntries(entrega.avisos.map((a) => [a.regla, explicacionDe(a, explicaciones)])) };
-  });
+  enviar = () => this.pedir('enviar');
 
   private async vaciar() {
     for (let enviados = listos(this.pagina.escritos); Object.keys(enviados).length > 0; enviados = listos(this.pagina.escritos)) {
@@ -68,12 +61,12 @@ export class Cuaderno {
   }
 
   /** Primero guarda lo pendiente, para que la API trabaje sobre lo que se ve. */
-  private async pedir(accion: string, datos: () => unknown) {
+  private async pedir(accion: string, datos?: unknown) {
     if (this.pagina.ocupado) return;
     this.poner({ ocupado: true });
     if (await this.guardar()) {
       await this.intentar(async () => {
-        this.poner({ entrega: await this.api.mandar<Entrega>('POST', this.ruta(accion), datos()), guardadoEl: new Date(), error: null });
+        this.poner({ entrega: await this.api.mandar<Entrega>('POST', this.ruta(accion), datos), guardadoEl: new Date(), error: null });
       });
     }
     this.poner({ ocupado: false });

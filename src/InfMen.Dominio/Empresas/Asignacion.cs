@@ -3,10 +3,10 @@ using InfMen.Dominio.Usuarios;
 
 namespace InfMen.Dominio.Empresas;
 
-/// <summary>Un médico atiende a una empresa durante un periodo.</summary>
+/// <summary>Un médico atiende a una empresa durante un periodo. Las fechas son opcionales: sin ellas, atiende siempre.</summary>
 public sealed class Asignacion
 {
-    private Asignacion(int medicoId, DateOnly desde, DateOnly? hasta)
+    private Asignacion(int medicoId, DateOnly? desde, DateOnly? hasta)
     {
         MedicoId = medicoId;
         Desde = desde;
@@ -19,7 +19,7 @@ public sealed class Asignacion
     public int EmpresaId { get; private set; }
     public int MedicoId { get; private set; }
     public Usuario Medico { get; private set; } = null!;
-    public DateOnly Desde { get; private set; }
+    public DateOnly? Desde { get; private set; }
     public DateOnly? Hasta { get; private set; }
 
     internal Periodo Periodo => new(Desde, Hasta);

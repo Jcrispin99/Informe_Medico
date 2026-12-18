@@ -20,17 +20,16 @@ public static class EntregaEndpoints
         var mias = rutas.MapGroup("/api/entregas").WithTags("Llenar el mes");
         mias.MapGet("", ListarAsync).WithSummary("Mis entregas de un mes. Sin mes, todo lo que me falta enviar");
         mias.MapGet("{id:int}", ([AsParameters] Pedido pedido) => CambiarAsync(pedido, (_, _) => { }))
-            .WithSummary("Una entrega, con el valor del mes anterior y los avisos");
+            .WithSummary("Una entrega, con el valor del mes anterior");
         mias.MapPut("{id:int}/valores", (ValoresDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (hoja, autor) => hoja.Reporte.Guardar(hoja.Entrega, datos.Leer(), hoja.Catalogo, autor)))
             .WithSummary("Guardar los valores que cambiaron. Sin cantidad, el campo queda vacío");
         mias.MapPost("{id:int}/sin-actividad", (SinActividadDatos datos, [AsParameters] Pedido pedido) =>
                 CambiarAsync(pedido, (hoja, autor) => hoja.Reporte.SinActividad(hoja.Entrega, datos.Seccion, hoja.Catalogo, autor)))
             .WithSummary("Poner 0 en lo que está vacío, en una sección o en todas");
-        mias.MapPost("{id:int}/enviar", (EnviarDatos datos, [AsParameters] Pedido pedido) =>
-                CambiarAsync(pedido, (hoja, autor) => hoja.Reporte.Enviar(
-                    hoja.Entrega, datos.Explicaciones ?? [], hoja.Catalogo, hoja.Anterior?.Trabajadores, autor)))
-            .WithSummary("Enviar a revisión. Cada aviso pide una explicación");
+        mias.MapPost("{id:int}/enviar", ([AsParameters] Pedido pedido) =>
+                CambiarAsync(pedido, (hoja, autor) => hoja.Reporte.Enviar(hoja.Entrega, hoja.Catalogo, autor)))
+            .WithSummary("Enviar a revisión. No puede quedar nada vacío");
     }
 
     private static async Task<List<EntregaResumen>> ListarAsync(string? mes, ClaimsPrincipal yo, InfMenDb db, CancellationToken cancelacion)
@@ -77,12 +76,9 @@ public static class EntregaEndpoints
     {
         var (reporte, entrega, catalogo, _) = hoja;
         var resumen = Resumir(reporte, entrega, catalogo);
-        var indicadores = catalogo.QueLlena(resumen.EsTitular);
         return new EntregaDetalle(
             resumen.Id, resumen.ReporteId, entrega.Medico.Nombre, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
-            [.. indicadores.Select(i => Campo(hoja, i))],
-            [.. entrega.Avisos(indicadores, hoja.Anterior?.Trabajadores).Select(a => new AvisoDeEntrega(
-                a.Regla, a.Mensaje, a.Codigos, entrega.Explicaciones.FirstOrDefault(e => e.Regla == a.Regla)?.Texto))]);
+            [.. catalogo.QueLlena(resumen.EsTitular).Select(i => Campo(hoja, i))]);
     }
 
     private static ValorDto Campo(Hoja hoja, Indicador indicador)

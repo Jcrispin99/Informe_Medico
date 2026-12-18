@@ -28,8 +28,6 @@ public sealed record ValoresDatos(List<ValorNuevo>? Valores)
 
 public sealed record SinActividadDatos(int? Seccion);
 
-public sealed record EnviarDatos(Dictionary<string, string?>? Explicaciones);
-
 public sealed record MotivoDatos(string? Motivo);
 
 public sealed record TitularDatos(int? MedicoId, string? Motivo);
@@ -53,15 +51,11 @@ public sealed record Avance(
 
 public sealed record ReporteDetalle(
     int Id, EmpresaBreve Empresa, string Mes, DateOnly Limite, string OrdenNumero, EstadoReporte Estado, string? CerradoPor, DateTimeOffset? CerradoEl,
-    IReadOnlyList<Avance> Entregas, IReadOnlyList<LineaDto> Indicadores, IReadOnlyList<Calculado> Calculados, IReadOnlyList<AvisoDeReporte> Avisos);
+    IReadOnlyList<Avance> Entregas, IReadOnlyList<LineaDto> Indicadores, IReadOnlyList<Calculado> Calculados);
 
 public sealed record LineaDto(string Codigo, long? Total, IReadOnlyList<ParteDto> Partes);
 
 public sealed record ParteDto(int MedicoId, string Medico, int Cantidad, string? Detalle);
-
-public sealed record AvisoDeReporte(string Regla, string Mensaje, IReadOnlyList<string> Codigos, IReadOnlyList<ExplicacionDto> Explicaciones);
-
-public sealed record ExplicacionDto(string Medico, string Texto);
 
 public sealed record MovimientoDto(
     DateTimeOffset Cuando, string Quien, Accion Accion, string? Medico, string? Codigo, string? Antes, string? Despues, string? Motivo);
@@ -73,9 +67,7 @@ public sealed record EntregaResumen(
 
 public sealed record EntregaDetalle(
     int Id, int ReporteId, string Medico, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion,
-    IReadOnlyList<ValorDto> Valores, IReadOnlyList<AvisoDeEntrega> Avisos);
+    IReadOnlyList<ValorDto> Valores);
 
 /// <summary>Un campo por llenar. Sin cantidad, está vacío.</summary>
 public sealed record ValorDto(string Codigo, int? Cantidad, string? Detalle, long? MesAnterior);
-
-public sealed record AvisoDeEntrega(string Regla, string Mensaje, IReadOnlyList<string> Codigos, string? Explicacion);

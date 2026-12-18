@@ -11,7 +11,11 @@ export const mesLargo = (mes: string) => `${nombreDeMes(mes)} de ${partes(mes)[0
 export const dia = (fecha: string) => `${partes(fecha)[2]} de ${nombreDeMes(fecha)}`;
 
 export const fechaLarga = (fecha: string) => `${dia(fecha)} de ${partes(fecha)[0]}`;
-export const rango = (desde: string, hasta: string | null) => (hasta ? `Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}` : `Desde el ${fechaLarga(desde)}`);
+export function rango(desde: string | null, hasta: string | null) {
+  if (desde && hasta) return `Del ${fechaLarga(desde)} al ${fechaLarga(hasta)}`;
+  if (desde) return `Desde el ${fechaLarga(desde)}`;
+  return hasta ? `Hasta el ${fechaLarga(hasta)}` : 'Sin límite de fechas';
+}
 
 export function moverMes(mes: string, cuanto: number) {
   const [anio, numero] = partes(mes);
@@ -25,10 +29,12 @@ export function momento(instante: string) {
 
 export const hora = (instante: Date) => enPeru(instante).slice(11, 16);
 
+/** El mes en curso: ya se puede ir llenando. */
+export const mesActual = (ahora = new Date()) => enPeru(ahora).slice(0, 7);
 /** El último mes que ya terminó. */
-export const mesPorReportar = (ahora = new Date()) => moverMes(enPeru(ahora).slice(0, 7), -1);
+export const mesPorReportar = (ahora = new Date()) => moverMes(mesActual(ahora), -1);
 
 const hoy = (ahora: Date) => enPeru(ahora).slice(0, 10);
 export const vencio = (limite: string, ahora = new Date()) => hoy(ahora) > limite;
-/** Los dos extremos cuentan. Sin fecha de fin, sigue vigente. */
-export const vigente = (desde: string, hasta: string | null, ahora = new Date()) => desde <= hoy(ahora) && (hasta === null || !vencio(hasta, ahora));
+/** Los dos extremos cuentan. Sin fecha de inicio, vale desde siempre; sin fecha de fin, sigue vigente. */
+export const vigente = (desde: string | null, hasta: string | null, ahora = new Date()) => (desde === null || desde <= hoy(ahora)) && (hasta === null || !vencio(hasta, ahora));

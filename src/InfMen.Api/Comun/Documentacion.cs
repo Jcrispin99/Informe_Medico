@@ -49,7 +49,6 @@ public static class Documentacion
         new AbrirDatos("2026-11"),
         new ValoresDatos([new ValorNuevo("1.1.1", 10, null), new ValorNuevo("0.2", 200, null), new ValorNuevo("5.10", 1, "Manejo defensivo")]),
         new SinActividadDatos(9),
-        new EnviarDatos(new Dictionary<string, string?> { ["A1"] = "Se programó a trabajadores cesados el mes anterior" }),
         new MotivoDatos("Revisa la cantidad de aptos"),
         new TitularDatos(2, "El titular está de vacaciones")
     }.ToDictionary(e => e.GetType());

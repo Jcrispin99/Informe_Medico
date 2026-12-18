@@ -15,7 +15,7 @@ export interface EmpresaResumen {
   id: number; ruc: string; razonSocial: string; nombreComercial: string | null; activa: boolean; tieneLogo: boolean; ordenVigente: { numero: string; titular: string } | null;
 }
 export interface Orden { id: number; numero: string; fechaContratacion: string; fechaFin: string | null; titular: Medico }
-export interface Asignacion { id: number; medico: Medico; desde: string; hasta: string | null }
+export interface Asignacion { id: number; medico: Medico; desde: string | null; hasta: string | null }
 export interface Empresa {
   id: number; ruc: string; razonSocial: string; nombreComercial: string | null; direccion: string | null; correo: string | null; telefono: string | null; contacto: string | null;
   activa: boolean; tieneLogo: boolean; ordenes: Orden[]; medicos: Asignacion[];
@@ -30,8 +30,7 @@ export interface EntregaResumen {
 }
 /** Sin cantidad, el campo está vacío. */
 export interface Valor { codigo: string; cantidad: number | null; detalle: string | null; mesAnterior: number | null }
-export interface AvisoDeEntrega { regla: string; mensaje: string; codigos: string[]; explicacion: string | null }
-export interface Entrega extends EntregaResumen { medico: string; valores: Valor[]; avisos: AvisoDeEntrega[] }
+export interface Entrega extends EntregaResumen { medico: string; valores: Valor[] }
 export interface ValorNuevo { codigo: string; cantidad: number | null; detalle: string | null }
 
 export interface Avance {
@@ -46,10 +45,9 @@ export interface ExamenesDelMes { mes: string; total: number | null }
 export interface Parte { medicoId: number; medico: string; cantidad: number; detalle: string | null }
 export interface Linea { codigo: string; total: number | null; partes: Parte[] }
 export interface Calculado { nombre: string; unidad: string; valor: number | null }
-export interface AvisoDeReporte { regla: string; mensaje: string; codigos: string[]; explicaciones: { medico: string; texto: string }[] }
 export interface Reporte {
   id: number; empresa: EmpresaBreve; mes: string; limite: string; ordenNumero: string; estado: EstadoReporte;
-  cerradoPor: string | null; cerradoEl: string | null; entregas: Avance[]; indicadores: Linea[]; calculados: Calculado[]; avisos: AvisoDeReporte[];
+  cerradoPor: string | null; cerradoEl: string | null; entregas: Avance[]; indicadores: Linea[]; calculados: Calculado[];
 }
 export type Accion = 'Abierto' | 'ValorCambiado' | 'Enviada' | 'Devuelta' | 'Retirada' | 'TitularCambiado' | 'Cerrado' | 'Reabierto';
 export interface Movimiento { cuando: string; quien: string; accion: Accion; medico: string | null; codigo: string | null; antes: string | null; despues: string | null; motivo: string | null }

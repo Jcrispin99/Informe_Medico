@@ -16,7 +16,7 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 
 | Entra como | Correo | Qué puedes probar |
 |---|---|---|
-| Médica | `ana@infmen.test` | Llenar un mes a medias, explicar un número que no cuadra y enviarlo |
+| Médica | `ana@infmen.test` | Completar un mes a medias y enviarlo |
 | Supervisora | `carla@infmen.test` | Cargar empresas con su logo, médicos y órdenes de servicio, crear la cuenta de un médico, ver cómo va cada una, devolver una entrega y cerrar un reporte |
 | Administrador | `admin@infmen.test` | Todo lo que hace la supervisora. Además, llenar por un médico, crear cualquier usuario, cambiar claves y quitar accesos |
 
@@ -28,9 +28,9 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 | `src/InfMen.Api` | API REST, sesión y SQL Server. También entrega las pantallas |
 | `src/InfMen.Web` | Las pantallas, en React |
 | `tests/InfMen.Pruebas` | Pruebas. Usan SQLite en memoria, no necesitan nada instalado |
-| `herramientas` | La demostración con datos inventados y, opcional, la prueba completa contra un SQL Server temporal |
+| `herramientas` | La demostración con datos inventados, los scripts para publicar en IIS y, opcional, la prueba completa contra un SQL Server temporal |
 
-Necesitas el SDK de .NET 10, Node 22.12 o más nuevo y un SQL Server. El servidor no necesita Node. El sistema no usa Docker.
+Necesitas el SDK de .NET 10, Node 22.12 o más nuevo y un SQL Server. El sistema no usa Docker.
 
 ## Primera vez, con tu SQL Server
 
@@ -100,65 +100,79 @@ Deja un usuario de cada rol, octubre de 2026 con una entrega devuelta y el mes p
 
 ## Instalar en el servidor Windows
 
-No usa Docker: IIS recibe los pedidos y SQL Server guarda los datos. Sirve Windows Server 2016 o más nuevo, de 64 bits. Estos pasos todavía no se han probado en un Windows real.
+InfMen queda en `http://SERVIDOR/informes-medicos`, dentro del sitio que IIS ya tiene en el puerto 80. SQL Server guarda los datos y no se usa Docker. Dos scripts publican y configuran IIS; **las migraciones se aplican a mano**. Así se instaló el 18 de diciembre de 2026.
+
+Todo se ejecuta en el servidor, en PowerShell y desde la carpeta del proyecto.
 
 **1. Preparar el servidor, una sola vez**
 
-1. Ten a mano un SQL Server, en el mismo servidor o en otro.
+1. Ten a mano un SQL Server, el SDK de .NET 10 y Node.
 2. Activa IIS sin «Publicación WebDAV»: bloquea los pedidos `PUT` y `DELETE`, que la API usa para guardar.
-3. Después de IIS, instala el **Hosting Bundle** de [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 o superior, y reinicia.
-4. En IIS crea el sitio `InfMen` sobre la carpeta `C:\InfMen`, con un certificado HTTPS. Sin HTTPS, las claves viajan a la vista.
+3. Después de IIS, instala el **Hosting Bundle** de [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 o superior. Reinicia IIS, así que corta un momento los otros sitios.
 
-**2. Publicar, desde tu computadora**
+**2. Publicar**, sin administrador:
 
-```bash
-dotnet publish src/InfMen.Api -c Release -r win-x64 --self-contained false -o publish
+```powershell
+.\herramientas\publicar-iis.ps1
 ```
 
-Arma también las pantallas, así que tu computadora necesita Node e internet. Copia lo que quedó en `publish` a `C:\InfMen`.
+Compila la API y las pantallas, y las copia a `C:\Aplicaciones\InfMen`. La primera vez crea ahí `appsettings.Production.json` con la conexión a la base `InfMen` de este servidor y una clave de sesión al azar. Publicar otra vez no lo pisa.
 
-**3. Configurar.** Crea `C:\InfMen\appsettings.Production.json`. Publicar otra vez no lo pisa y git lo ignora.
+Quien lea `Sesion:Clave` puede entrar como cualquiera. Por eso ese archivo solo lo leen los administradores, quien publicó y el sitio.
 
-```json
-{
-  "ConnectionStrings": {
-    "InfMen": "Server=localhost;Database=InfMen;Integrated Security=True;TrustServerCertificate=True"
-  },
-  "Sesion": { "Clave": "PEGA_AQUÍ_EL_RESULTADO_DE: openssl rand -hex 32" },
-  "AdminInicial": { "Nombre": "TU NOMBRE", "Correo": "TU_CORREO", "Clave": "UNA_CLAVE_DE_12_O_MAS" }
+**3. Crear la base**, a mano y con una cuenta que pueda crear bases en SQL Server. Pide los datos del primer administrador y no los guarda en ningún archivo. Pega el bloque entero:
+
+```powershell
+& {
+  cd C:\Aplicaciones\InfMen
+  $env:AdminInicial__Nombre = Read-Host 'Nombre del administrador'
+  $env:AdminInicial__Correo = Read-Host 'Correo'
+  $env:AdminInicial__Clave = Read-Host 'Clave, 12 caracteres o más'
+  & "$env:LOCALAPPDATA\InfMen\Publicacion\InfMen.Api.exe" preparar-bd
+  Remove-Item Env:AdminInicial__*
 }
 ```
 
-- `Integrated Security` entra a SQL Server con la cuenta de Windows, sin escribir una clave. Si SQL Server está en otra máquina sin dominio, usa `User Id` y `Password`.
-- Si tu SQL Server tiene nombre de instancia, va con doble barra: `localhost\\SQLEXPRESS`.
-- Quien lea `Sesion:Clave` puede entrar como cualquiera. Deja leer el archivo solo a los administradores y a `IIS AppPool\InfMen`.
+Termina con «Base de datos lista.». Si algo falla, se puede repetir.
 
-**4. Crear la base.** En PowerShell, con una cuenta que pueda crear bases en SQL Server. Hay que estar dentro de la carpeta para que lea la configuración:
+**4. Configurar IIS**, una sola vez y **como administrador**:
 
 ```powershell
-cd C:\InfMen
-.\InfMen.Api.exe preparar-bd
+powershell -ExecutionPolicy Bypass -File .\herramientas\configurar-iis.ps1
 ```
 
-Luego borra `AdminInicial` del archivo y deja que el sitio lea y escriba datos, sin poder cambiar las tablas:
+Crea el grupo `InfMen_Pool` y la aplicación, y deja que el sitio lea y escriba datos, sin poder cambiar las tablas. No toca las otras aplicaciones ni reinicia IIS.
 
-```sql
-CREATE LOGIN [IIS APPPOOL\InfMen] FROM WINDOWS;
-USE InfMen;
-CREATE USER [IIS APPPOOL\InfMen] FOR LOGIN [IIS APPPOOL\InfMen];
-ALTER ROLE db_datareader ADD MEMBER [IIS APPPOOL\InfMen];
-ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
-```
-
-**5. Comprobar.** Abre `https://TU_SITIO/`, entra con el administrador que configuraste y verás el tablero vacío. Scalar no aparece en el servidor, a propósito.
+**5. Comprobar.** Abre `http://SERVIDOR/informes-medicos`, entra con el administrador y verás el tablero vacío. Scalar no aparece en el servidor, a propósito.
 
 **6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
 
 1. Como administrador, en **Usuarios**, crea a quien supervisa.
 2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa. En su ficha crea y asigna a sus médicos, y luego registra su orden de servicio, con uno de ellos como titular.
-3. En **Mes**, abre el mes. Cada médico ya ve lo que le toca llenar.
+3. El sistema abre solo el mes que terminó y el actual. Revisa cada hora; para no esperar, en **Mes** pasa al mes que quieras y pulsa **Abrir**. Cada médico ya ve lo que le toca llenar.
 
-**Para actualizar:** detén el sitio y su grupo de aplicaciones en IIS, copia la nueva publicación, repite `preparar-bd` y vuelve a iniciarlos.
+Una empresa sin orden sale en **Mes** como «Sin orden» y sus médicos no ven nada. Al registrar la orden, su fecha de contratación decide desde qué mes hay reporte.
+
+**Para actualizar**, repite el paso 2. Mientras copia, quien entra lee «InfMen se está actualizando». Si a la base le falta una migración, el script dice cuál y no copia nada. Entonces respalda la base, aplica la migración y publica lo que ya se compiló:
+
+```powershell
+cd C:\Aplicaciones\InfMen
+& "$env:LOCALAPPDATA\InfMen\Publicacion\InfMen.Api.exe" preparar-bd
+cd C:\Dev\Informe_Medico
+.\herramientas\publicar-iis.ps1 -SinCompilar
+```
+
+| Si ves | Haz esto |
+|---|---|
+| 404 en `/informes-medicos` | Falta el paso 4 |
+| 500.30 | La API no arranca. El motivo está en el Visor de eventos, registro Aplicación |
+| 500.19 o 500.31 | Falta el Hosting Bundle de .NET 10 |
+| Página en blanco | Se compiló para otra carpeta. Publica con el script, no con `dotnet publish` a secas |
+| Quedó «InfMen se está actualizando» | Repite `publicar-iis.ps1 -SinCompilar` |
+
+**Sin HTTPS, las claves y los datos viajan a la vista por la red.** El puerto 80 no cifra. Se corrige con un certificado en ese sitio de IIS, que sirve para todas sus aplicaciones.
+
+Para cambiar `/informes-medicos`, edita el nombre en los dos scripts y vuelve a publicar: queda escrito en las pantallas.
 
 ## API
 
@@ -176,13 +190,13 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 | `POST` y `PUT` en `/api/empresas/{id}/ordenes` | Órdenes de servicio y su titular | Supervisor y administrador |
 | `GET`, `POST` y `PUT` en `/api/usuarios`, `PUT /{id}/clave` | Usuarios y claves | Administrador |
 | `GET /api/entregas?mes=2026-11` | Mis entregas del mes. Sin `mes`, todo lo que me falta enviar | Médico, solo las suyas |
-| `GET /api/entregas/{id}` | Una entrega, con el mes anterior y los avisos | Médico, solo las suyas. Administrador, todas |
+| `GET /api/entregas/{id}` | Una entrega, con el mes anterior | Médico, solo las suyas. Administrador, todas |
 | `PUT /api/entregas/{id}/valores` | Guardar solo lo que cambió. Sin `cantidad`, el campo queda vacío | Médico, solo las suyas. Administrador, todas |
 | `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas. Administrador, todas |
-| `POST /api/entregas/{id}/enviar` | Enviar. Si algo no cuadra, pide una explicación por aviso | Médico, solo las suyas. Administrador, todas |
+| `POST /api/entregas/{id}/enviar` | Enviar. No puede quedar nada vacío | Médico, solo las suyas. Administrador, todas |
 | `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada empresa. Sin `mes`, el último que terminó | Supervisor y administrador |
 | `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
-| `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico, los calculados y los avisos | El médico, solo de sus empresas |
+| `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico y los calculados | El médico, solo de sus empresas |
 | `GET /api/reportes/{id}/historial` | Quién hizo qué, cuándo y por qué | Supervisor y administrador |
 | `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor y administrador |
 | `POST /api/reportes/{id}/entregas/{entregaId}/devolver` o `/retirar` | Pedir una corrección o sacar a un médico ausente | Supervisor y administrador |

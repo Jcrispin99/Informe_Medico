@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../src/App';
 import type { Empresa, Rol } from '../src/tipos';
-import { CATALOGO, cuenta, empresa, enLista, entrarComo, Rechazo, reporte, servidor, tablero } from './servidor';
+import { CATALOGO, cuenta, empresa, enLista, entrarComo, estando, Rechazo, reporte, servidor, tablero } from './servidor';
 
 const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
 const pulsar = async (nombre: string | RegExp) => userEvent.click(await screen.findByRole('button', { name: nombre }));
@@ -48,8 +48,8 @@ describe('moverse por la administración', () => {
   test('un médico no tiene otros lugares, aunque escriba la dirección', async () => {
     entrarComo('Medico');
     location.hash = '/empresas';
-    const mes = new Date(Date.now() - 5 * 3_600_000);
-    servidor({ 'GET entregas': [], [`GET entregas?mes=${new Date(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)}`]: [] });
+    estando('2026-12-18T15:00:00Z');
+    servidor({ 'GET entregas': [], 'GET entregas?mes=2026-11': [], 'GET entregas?mes=2026-12': [] });
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Todavía no tienes empresas por llenar' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Lugares' })).toBeNull();
@@ -172,11 +172,22 @@ describe('los médicos de una empresa', () => {
     expect(screen.queryByRole('button', { name: 'Asignar un médico' })).toBeNull();
     expect(within(screen.getByLabelText('Médico')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elige', 'Ana Ruiz', 'Luis Soto']);
     await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Ana Ruiz');
-    await escribir('Atiende desde', '2026-01-01');
+    await escribir('Atiende desde (opcional)', '2026-01-01');
     await pulsar('Asignar');
     expect(await screen.findByText('Desde el 1 de enero de 2026')).toBeVisible();
     expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: '2026-01-01', hasta: null }]]);
     expect(screen.queryByLabelText('Médico')).toBeNull();
+  });
+
+  test('para asignar basta elegir al médico: sin fechas, atiende siempre', async () => {
+    const sinFechas = empresa({ ordenes: [], medicos: [{ ...empresa().medicos[0]!, desde: null }] });
+    const pedidos = await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'POST empresas/1/medicos': sinFechas });
+    await pulsar('Asignar un médico');
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Ana Ruiz');
+    await pulsar('Asignar');
+    expect(await screen.findByText('Sin límite de fechas')).toBeVisible();
+    expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: null, hasta: null }]]);
+    expect(screen.getByRole('button', { name: /^Médicos ?Listo$/ })).toBeVisible();
   });
 
   test.each<Rol>(['Administrador', 'Supervisor'])('%s crea un médico sin salir de la ficha, y queda elegido para asignarlo', async (rol) => {
@@ -222,7 +233,7 @@ describe('los médicos de una empresa', () => {
   test('cambia las fechas', async () => {
     const pedidos = await enMedicos(undefined, { 'PUT empresas/1/medicos/50': empresa({ medicos: [{ id: 50, medico: LUIS, desde: '2026-01-01', hasta: '2026-12-31' }] }) });
     await pulsar('Cambiar las fechas de Ana Ruiz');
-    expect(screen.getByLabelText('Atiende desde')).toHaveValue('2026-01-01');
+    expect(screen.getByLabelText('Atiende desde (opcional)')).toHaveValue('2026-01-01');
     await escribir('Hasta (opcional)', '2026-12-31');
     await pulsar('Guardar las fechas');
     expect(await screen.findByText('Del 1 de enero de 2026 al 31 de diciembre de 2026')).toBeVisible();

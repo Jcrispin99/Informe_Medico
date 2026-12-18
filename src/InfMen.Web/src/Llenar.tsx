@@ -66,9 +66,9 @@ function alTeclear(evento: KeyboardEvent<HTMLDivElement>) {
 }
 
 function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno }) {
-  const { entrega, escritos, explicaciones, ocupado, guardadoEl, error } = useSyncExternalStore(cuaderno.suscribir, cuaderno.leer);
+  const { entrega, escritos, ocupado, guardadoEl, error } = useSyncExternalStore(cuaderno.suscribir, cuaderno.leer);
   const hoja = armarHoja(catalogo, entrega, escritos);
-  const falta = loQueFalta(hoja, explicaciones);
+  const falta = loQueFalta(hoja);
   const enviada = entrega.estado === 'Enviada';
 
   const [paso, setPaso] = useState(() => falta?.seccion ?? 0);
@@ -108,8 +108,8 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
         <div className="campos">
           {actual.filas.map((fila) => (
             <Campo
-              key={fila.codigo} fila={fila} mes={nombreDeMes(moverMes(entrega.mes, -1)).slice(0, 3)} bloqueado={enviada} explicaciones={explicaciones}
-              alEscribir={(escrito) => cuaderno.escribir(fila.codigo, escrito)} alExplicar={(regla, texto) => cuaderno.explicar(regla, texto)}
+              key={fila.codigo} fila={fila} mes={nombreDeMes(moverMes(entrega.mes, -1)).slice(0, 3)} bloqueado={enviada}
+              alEscribir={(escrito) => cuaderno.escribir(fila.codigo, escrito)}
             />
           ))}
         </div>

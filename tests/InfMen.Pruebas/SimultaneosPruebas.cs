@@ -8,15 +8,13 @@ namespace InfMen.Pruebas;
 /// <summary>Dos personas cargan el mismo reporte y guardan una después de la otra.</summary>
 public sealed class SimultaneosPruebas(ApiDePrueba api) : CicloDelMes(api)
 {
-    private static readonly Dictionary<string, string?> SinExplicar = [];
-
     private sealed record Ventana(Reporte Reporte, CatalogoVigente Catalogo, Autor Autor)
     {
         public Entrega De(Medico medico) => Reporte.Entregas.Single(e => e.MedicoId == medico.Id);
 
         public void Guardar(Medico medico) => Reporte.Guardar(De(medico), [new ValorNuevo("1.1.1", 9, null)], Catalogo, Autor);
 
-        public void Enviar(Medico medico) => Reporte.Enviar(De(medico), SinExplicar, Catalogo, null, Autor);
+        public void Enviar(Medico medico) => Reporte.Enviar(De(medico), Catalogo, Autor);
     }
 
     /// <returns>Si la segunda en guardar fue rechazada.</returns>

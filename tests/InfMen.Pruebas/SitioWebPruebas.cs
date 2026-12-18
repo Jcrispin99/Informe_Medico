@@ -1,5 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace InfMen.Pruebas;
 
@@ -7,6 +10,7 @@ namespace InfMen.Pruebas;
 public sealed class SitioWebPruebas : IClassFixture<ApiDePrueba>, IDisposable
 {
     private readonly DirectoryInfo _carpeta = Directory.CreateTempSubdirectory("infmen-web-");
+    private readonly WebApplicationFactory<Program> _sitio;
     private readonly HttpClient _cliente;
 
     public SitioWebPruebas(ApiDePrueba api)
@@ -14,7 +18,8 @@ public sealed class SitioWebPruebas : IClassFixture<ApiDePrueba>, IDisposable
         File.WriteAllText(Path.Combine(_carpeta.FullName, "index.html"), "<title>InfMen</title>");
         _carpeta.CreateSubdirectory("assets");
         File.WriteAllText(Path.Combine(_carpeta.FullName, "assets", "app-a1b2.js"), "1");
-        _cliente = api.WithWebHostBuilder(b => b.UseWebRoot(_carpeta.FullName)).CreateClient();
+        _sitio = api.WithWebHostBuilder(b => b.UseWebRoot(_carpeta.FullName));
+        _cliente = _sitio.CreateClient();
     }
 
     public void Dispose() => _carpeta.Delete(recursive: true);
@@ -41,4 +46,31 @@ public sealed class SitioWebPruebas : IClassFixture<ApiDePrueba>, IDisposable
     [Fact]
     public async Task Los_datos_siguen_pidiendo_sesion() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await _cliente.GetAsync("/api/catalogo")).StatusCode);
+
+    [Theory]
+    [InlineData("/informes-medicos", HttpStatusCode.MovedPermanently, null)]
+    [InlineData("/informes-medicos/", HttpStatusCode.OK, "no-cache")]
+    [InlineData("/informes-medicos/assets/app-a1b2.js", HttpStatusCode.OK, "public, max-age=31536000, immutable")]
+    [InlineData("/informes-medicos/api/catalogo", HttpStatusCode.Unauthorized, null)]
+    public async Task Tambien_funciona_dentro_de_una_carpeta_de_otro_sitio(string direccion, HttpStatusCode estado, string? cache)
+    {
+        var cliente = _sitio.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IStartupFilter, EnCarpeta>()))
+            .CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var respuesta = await cliente.GetAsync(direccion);
+
+        Assert.Equal(estado, respuesta.StatusCode);
+        Assert.Equal(cache, respuesta.Headers.CacheControl?.ToString());
+        if (estado == HttpStatusCode.MovedPermanently) Assert.EndsWith("/informes-medicos/", respuesta.Headers.Location?.ToString());
+    }
+
+    /// <summary>Hace lo mismo que IIS con una aplicación dentro de un sitio: separa la carpeta del resto de la dirección.</summary>
+    private sealed class EnCarpeta : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> siguiente) => app =>
+        {
+            app.UsePathBase("/informes-medicos");
+            siguiente(app);
+        };
+    }
 }

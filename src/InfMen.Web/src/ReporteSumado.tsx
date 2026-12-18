@@ -16,18 +16,17 @@ const ESTADO = { Abierto: 'Faltan entregas', EnRevision: 'Por revisar', Cerrado:
 const VACIO = '—';
 const numero = (valor: number | null | undefined) => valor?.toLocaleString('es-PE') ?? VACIO;
 
-export async function abrirReporte(api: Api, id: string | number) {
+async function abrirReporte(api: Api, id: string) {
   const [catalogo, reporte] = await Promise.all([leerCatalogo(api), api.leer<Reporte>(`reportes/${id}`)]);
   return { catalogo, reporte };
 }
 
 /** Junta el catálogo con lo que se sumó, por sección. */
-function porSeccion(catalogo: Seccion[], { indicadores, avisos }: Reporte) {
+function porSeccion(catalogo: Seccion[], { indicadores }: Reporte) {
   const lineas = new Map(indicadores.map((l) => [l.codigo, l]));
-  const raros = new Set(avisos.flatMap((a) => a.codigos));
   return catalogo.map((s) => {
     const filas = s.indicadores.flatMap(({ codigo, nombre }) => { const linea = lineas.get(codigo); return linea ? [{ ...linea, nombre }] : []; });
-    return { numero: s.numero, nombre: s.nombre, filas, total: filas.length, faltan: filas.filter((f) => f.total === null).length, conAviso: filas.some((f) => raros.has(f.codigo)) };
+    return { numero: s.numero, nombre: s.nombre, filas, total: filas.length, faltan: filas.filter((f) => f.total === null).length };
   }).filter((s) => s.total > 0);
 }
 
@@ -51,7 +50,7 @@ export function ReporteSumado({ id }: { id: string }) {
     >
       <div className="contexto"><Logo empresa={reporte.empresa} /><span>{reporte.empresa.razonSocial}, {mesLargo(reporte.mes)}</span><span className="suave">{ESTADO[reporte.estado]}, orden {reporte.ordenNumero}</span></div>
       {actual && <><h1>{actual.nombre}</h1><Tabla filas={actual.filas} medicos={reporte.entregas.filter((e) => e.estado !== 'Retirada')} /></>}
-      <Revision completa catalogo={catalogo} reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
+      <Revision completa reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
       <h2>Lo que se calcula con estos datos</h2>
       <dl className="calculados">{reporte.calculados.map((c) => <div key={c.nombre}><dt>{c.nombre}</dt><dd>{numero(c.valor)}{c.valor !== null && ` ${c.unidad}`}</dd></div>)}</dl>
       {usuario.rol !== 'Medico' && <Historial key={JSON.stringify(reporte.entregas) + reporte.estado} catalogo={catalogo} reporte={reporte.id} />}

@@ -27,8 +27,6 @@ public sealed class Consolidado
 
     public IReadOnlyList<Linea> Lineas { get; }
 
-    public long? Trabajadores => Total(Grupos.Trabajadores);
-
     /// <summary>Lo que conviene mostrarle al médico el mes siguiente: lo suyo, o el dato de la empresa si lo llena el titular.</summary>
     public long? ParaComparar(Indicador indicador, int medicoId)
     {
@@ -37,8 +35,6 @@ public sealed class Consolidado
     }
 
     public IReadOnlyList<Calculado> Calculados => Reportes.Calculados.De(Total);
-
-    public IReadOnlyList<Aviso> Avisos(long? trabajadoresMesAnterior) => Reportes.Avisos.Revisar(Total, trabajadoresMesAnterior);
 
     private long? Total(string codigo) => _porCodigo.GetValueOrDefault(codigo)?.Total;
 }

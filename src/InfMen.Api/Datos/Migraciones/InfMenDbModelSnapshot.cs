@@ -111,7 +111,7 @@ namespace InfMen.Api.Datos.Migraciones
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateOnly>("Desde")
+                    b.Property<DateOnly?>("Desde")
                         .HasColumnType("date");
 
                     b.Property<int>("EmpresaId")

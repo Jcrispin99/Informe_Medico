@@ -271,66 +271,17 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
-    public async Task Lo_que_no_cuadra_se_envia_solo_con_una_explicacion_que_ve_el_supervisor()
-    {
-        var (ana, id, reporte) = await UnaEntregaAbierta();
-        await SinActividad(ana, id);
-
-        var conAviso = await (await Guardar(ana, id, ("1.3.2", 3))).Leer<EntregaDetalle>();
-        Assert.Equal(("A1", "1.3.2"), (conAviso.Avisos.Single().Regla, conAviso.Avisos.Single().Codigos.Single()));
-        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "A1");
-        await Enviar(ana, id, ("A1", " ")).Rechaza(HttpStatusCode.BadRequest, "A1");
-        await Enviar(ana, id, ("A1", new string('x', 501))).Rechaza(HttpStatusCode.BadRequest, "la explicación de A1 admite hasta 500");
-        await Enviar(ana, id, ("A1", "Se citó a cesados de octubre"), ("A7", "No viene al caso")).ContinueWith(r => r.Result.Leer<EntregaDetalle>()).Unwrap();
-
-        var aviso = (await Ver(reporte)).Avisos.Single();
-        Assert.Equal(("A1", "1.3.2"), (aviso.Regla, aviso.Codigos.Single()));
-        Assert.Equal(("Persona de prueba", "Se citó a cesados de octubre"), aviso.Explicaciones.Select(e => (e.Medico, e.Texto)).Single());
-        Assert.Equal("Se citó a cesados de octubre", (await MiEntrega(ana)).Avisos.Single().Explicacion);
-    }
-
-    [Fact]
-    public async Task Al_corregir_una_entrega_solo_quedan_las_explicaciones_que_aun_hacen_falta()
-    {
-        var (ana, id, reporte) = await UnaEntregaAbierta();
-        await SinActividad(ana, id);
-        await Guardar(ana, id, ("1.3.2", 3));
-        await (await Enviar(ana, id, ("A1", "uno"))).Leer<EntregaDetalle>();
-        await Devolver(reporte, id, "Revisa los retiros");
-        await Guardar(ana, id, ("1.3.2", 0), ("1.3.3", 2));
-        await (await Enviar(ana, id, ("A2", "dos"))).Leer<EntregaDetalle>();
-        await Devolver(reporte, id, "Otra vez");
-
-        var conAmbos = await (await Guardar(ana, id, ("1.3.2", 1))).Leer<EntregaDetalle>();
-        Assert.Equal([("A1", null), ("A2", "dos")], conAmbos.Avisos.Select(a => (a.Regla, a.Explicacion)));
-        await (await Enviar(ana, id, ("A1", "tres"), ("A2", "cuatro"))).Leer<EntregaDetalle>();
-
-        Assert.Equal([("A1", "tres"), ("A2", "cuatro")], (await Ver(reporte)).Avisos.Select(a => (a.Regla, a.Explicaciones.Single().Texto)));
-    }
-
-    [Fact]
-    public async Task Los_avisos_del_reporte_miran_la_suma_de_todos()
-    {
-        var (empresa, medicos) = await Preparar(2);
-        var reporte = await AbrirPara(empresa);
-        await Entregar(medicos[0], null, ("1.3.1", 3), ("1.3.2", 3), ("1.3.3", 2));
-        Assert.Empty((await Ver(reporte.Id)).Avisos);
-
-        await Entregar(medicos[1], null, ("1.3.3", 2));
-
-        Assert.Equal("A2", (await Ver(reporte.Id)).Avisos.Single().Regla);
-    }
-
-    [Fact]
-    public async Task Avisa_si_el_total_de_trabajadores_cambio_mucho_frente_al_mes_anterior()
+    public async Task Los_numeros_son_libres_no_tienen_que_cuadrar_entre_si_ni_con_el_mes_anterior()
     {
         var (empresa, medicos) = await Preparar();
         await AbrirPara(empresa, Pasado.Anterior);
         await Entregar(medicos[0], Pasado.Anterior, ("0.2", 100));
-        var reporte = await AbrirPara(empresa);
-        var id = (await MiEntrega(medicos[0])).Id;
+        var reporte = (await AbrirPara(empresa)).Id;
 
-        Assert.Equal("A9", (await (await Guardar(medicos[0], id, ("0.2", 200))).Leer<EntregaDetalle>()).Avisos.Single().Regla);
-        Assert.Equal("A9", (await Ver(reporte.Id)).Avisos.Single().Regla);
+        var enviada = await Entregar(medicos[0], null,
+            ("0.2", 10), ("1.3.2", 3), ("1.3.3", 5), ("2.1.1", 4), ("2.5.2", 4), ("3.2", 2), ("4.1", 50), ("4.2", 60), ("6.1", 2), ("6.3", 3));
+
+        Assert.Equal(EstadoEntrega.Enviada, enviada.Estado);
+        Assert.Equal(EstadoReporte.Cerrado, (await (await Cerrar(reporte)).Leer<ReporteDetalle>()).Estado);
     }
 }

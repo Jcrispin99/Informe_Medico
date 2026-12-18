@@ -34,6 +34,6 @@ public sealed record EmpresaDetalle(
 
 public sealed record OrdenDto(int Id, string Numero, DateOnly FechaContratacion, DateOnly? FechaFin, MedicoDto Titular);
 
-public sealed record AsignacionDto(int Id, MedicoDto Medico, DateOnly Desde, DateOnly? Hasta);
+public sealed record AsignacionDto(int Id, MedicoDto Medico, DateOnly? Desde, DateOnly? Hasta);
 
 public sealed record MedicoDto(int Id, string Nombre, bool Activo);

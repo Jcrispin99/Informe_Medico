@@ -7,13 +7,13 @@ import { useSesion } from './sesion';
 import type { Asignacion, Empresa, Medico } from './tipos';
 
 const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
-  { nombre: 'desde', etiqueta: 'Atiende desde', tipo: 'date', valor: asignacion?.desde ?? null },
+  { nombre: 'desde', etiqueta: 'Atiende desde', tipo: 'date', opcional: true, valor: asignacion?.desde ?? null, ayuda: 'Déjalo vacío si atiende siempre.' },
   { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'date', opcional: true, valor: asignacion?.hasta ?? null, ayuda: 'Déjalo vacío mientras siga atendiendo a la empresa.' },
 ];
 
 interface Datos { empresa: Empresa; medicos: Medico[]; cambiar: Cambiar; alCrearMedico: (medico: Medico) => void }
 
-/** Quién atiende a la empresa y desde cuándo. Cada mes se abre una entrega por cada médico que la atendió. */
+/** Quién atiende a la empresa y, si hace falta, entre qué fechas. Cada mes se abre una entrega por cada médico que la atendió. */
 export function MedicosDeEmpresa({ empresa, medicos, cambiar, alCrearMedico }: Datos) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrar = () => setAbierto(null);

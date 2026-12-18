@@ -1,10 +1,19 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { crearApi, ErrorApi } from '../src/api';
 
 const responder = (estado: number, cuerpo: unknown = null) => vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(cuerpo === null ? null : JSON.stringify(cuerpo), { status: estado }));
 const fallo = async (promesa: Promise<unknown>) => { try { await promesa; } catch (e) { return e as ErrorApi; } throw new Error('no falló'); };
 
 describe('los pedidos a la API', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  test('van a la carpeta donde se publicaron las pantallas', async () => {
+    vi.stubEnv('BASE_URL', '/informes-medicos/');
+    const fetch = responder(204);
+    await crearApi().leer('catalogo');
+    expect(fetch).toHaveBeenCalledWith('/informes-medicos/api/catalogo', { method: 'GET', headers: {} });
+  });
+
   test('mandan la sesión y los datos como JSON', async () => {
     const fetch = responder(200, { id: 7 });
     expect(await crearApi('mi-token').mandar('PUT', 'entregas/7/valores', { valores: [] })).toEqual({ id: 7 });

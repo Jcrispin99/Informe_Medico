@@ -27,7 +27,7 @@ export function crearApi(token?: string, alVencer?: () => void): Api {
   const sesion: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   async function pedir(ruta: string, opciones: RequestInit) {
-    const respuesta = await fetch(`/api/${ruta}`, opciones).catch(() => { throw new ErrorApi(0, 'No hay conexión con el sistema.'); });
+    const respuesta = await fetch(`${import.meta.env.BASE_URL}api/${ruta}`, opciones).catch(() => { throw new ErrorApi(0, 'No hay conexión con el sistema.'); });
     if (respuesta.ok) return respuesta;
     if (respuesta.status === 401 && token) {
       alVencer?.();

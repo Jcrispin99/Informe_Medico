@@ -1,8 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { momento } from './fechas';
-import { enFrase, nombresDe } from './hoja';
 import { useSesion } from './sesion';
-import type { Avance, Reporte, Seccion } from './tipos';
+import type { Avance, Reporte } from './tipos';
 import { useAccion } from './useDatos';
 
 const LARGO_MOTIVO = 500;
@@ -39,10 +38,10 @@ function PedirMotivo({ pregunta, ocupado, alConfirmar, alCancelar }: PorConfirma
   );
 }
 
-interface Datos { catalogo: Seccion[]; reporte: Reporte; completa?: boolean; alCambiar: (reporte: Reporte) => void }
+interface Datos { reporte: Reporte; completa?: boolean; alCambiar: (reporte: Reporte) => void }
 
-/** Los médicos, los avisos y lo que puede decidir quien supervisa. Se usa en el inicio y en el reporte completo. */
-export function Revision({ catalogo, reporte, completa = false, alCambiar }: Datos) {
+/** Los médicos y lo que puede decidir quien supervisa. Se usa en el inicio y en el reporte completo. */
+export function Revision({ reporte, completa = false, alCambiar }: Datos) {
   const { api, usuario } = useSesion();
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const { ocupado, error, hacer, olvidarError } = useAccion();
@@ -80,7 +79,6 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
           {usuario.rol === 'Administrador' && sinEnviar(a) && <a className="boton" href={`#/entrega/${a.id}`} aria-label={`Llenar por ${a.medico.nombre}`}>Llenar</a>}
         </div>
       ))}
-      {reporte.avisos.map((a) => <p key={a.regla} className="atento">{[a.mensaje, enFrase('Mira', nombresDe(catalogo, a.codigos)), ...a.explicaciones.map((e) => `En la entrega de ${e.medico} se explica: «${e.texto}»`)].join(' ')}</p>)}
       {reporte.cerradoPor && reporte.cerradoEl && <p className="suave">Lo cerró {reporte.cerradoPor} el {momento(reporte.cerradoEl)}.</p>}
       {pregunta && <PedirMotivo key={pregunta.texto} pregunta={pregunta} ocupado={ocupado} alConfirmar={(motivo) => decidir(() => pregunta.hacer(motivo))} alCancelar={() => setPregunta(null)} />}
       {error && <p role="alert" className="error">{error}</p>}
