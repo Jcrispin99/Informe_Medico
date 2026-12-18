@@ -1,0 +1,37 @@
+using InfMen.Dominio.Comun;
+using InfMen.Dominio.Usuarios;
+
+namespace InfMen.Dominio.Empresas;
+
+public sealed class OrdenServicio
+{
+    public const int LargoNumero = 50;
+
+    private OrdenServicio(string numero, DateOnly fechaContratacion, DateOnly? fechaFin, int titularId)
+    {
+        Numero = numero;
+        FechaContratacion = fechaContratacion;
+        FechaFin = fechaFin;
+        TitularId = titularId;
+    }
+
+    internal OrdenServicio(string? numero, Periodo periodo, int titularId)
+        : this(NumeroValido(numero), periodo.Desde, periodo.Hasta, titularId) { }
+
+    public int Id { get; private set; }
+    public int EmpresaId { get; private set; }
+    public string Numero { get; private set; }
+    public DateOnly FechaContratacion { get; private set; }
+    public DateOnly? FechaFin { get; private set; }
+    public int TitularId { get; private set; }
+
+    /// <summary>El médico que llena los datos de toda la empresa.</summary>
+    public Usuario Titular { get; private set; } = null!;
+
+    internal Periodo Periodo => new(FechaContratacion, FechaFin);
+
+    internal void Cambiar(string? numero, Periodo periodo, int titularId) =>
+        (Numero, FechaContratacion, FechaFin, TitularId) = (NumeroValido(numero), periodo.Desde, periodo.Hasta, titularId);
+
+    private static string NumeroValido(string? numero) => Texto.Obligatorio(numero, "el número de orden", LargoNumero);
+}

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Mail;
+using InfMen.Dominio.Comun;
 
 namespace InfMen.Dominio.Usuarios;
 
@@ -19,7 +20,7 @@ public sealed record Correo
     }
 
     public static Correo Crear(string? texto) =>
-        TryCrear(texto, out var correo) ? correo : throw new ArgumentException($"«{texto}» no es un correo válido.", nameof(texto));
+        TryCrear(texto, out var correo) ? correo : throw new ReglaIncumplidaException($"«{texto}» no es un correo válido.");
 
     // MailAddress también acepta «Ana <ana@x.pe>»; aquí solo vale la dirección sola.
     private static Correo? DesdeLimpio(string limpio) =>
