@@ -1,0 +1,88 @@
+using System.Text.Json;
+using InfMen.Api.Empresas;
+using InfMen.Api.Sesion;
+using InfMen.Api.Usuarios;
+using InfMen.Dominio.Usuarios;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
+
+namespace InfMen.Api.Comun;
+
+/// <summary>La página /scalar, para ver y probar la API a mano. Solo en desarrollo.</summary>
+public static class Documentacion
+{
+    private const string Esquema = "Sesion";
+
+    private const string ComoProbar = """
+        **Para probar:**
+
+        1. Abre **Sesión › Entrar con correo y clave**, pon tu correo y tu clave, y envía.
+        2. Copia el valor de `token` de la respuesta.
+        3. Pégalo arriba, en **Authentication › Bearer Token**. Queda guardado en este navegador y dura 8 horas.
+
+        Los ejemplos ya vienen llenos. Orden sugerido: crea un médico, crea una empresa, asígnale el médico
+        y después agrega la orden de servicio. Cambia `medicoId` y `titularId` por el `id` que te salió al crear el médico.
+        """;
+
+    private static readonly Dictionary<Type, object> Ejemplos = new object[]
+    {
+        new Credenciales("admin@ejemplo.pe", "tu-clave"),
+        new CambioDeClave("tu-clave", "una-clave-nueva-larga"),
+        new UsuarioNuevo("Ana Ruiz", "ana.ruiz@ejemplo.pe", Rol.Medico, "012345", "clave-inicial-larga"),
+        new UsuarioCambios("Ana Ruiz Soto", "ana.ruiz@ejemplo.pe", "012345", true),
+        new ClaveNueva("otra-clave-inicial"),
+        new EmpresaDatos("20123456786", "Minera Ejemplo S.A.C.", "Minera Ejemplo", "Av. Principal 123, Lima", "contacto@ejemplo.pe", "01 555 0000", "Rosa Díaz", true),
+        new AsignacionDatos(2, new DateOnly(2026, 1, 1), null),
+        new OrdenDatos("OS-2026-001", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), 2)
+    }.ToDictionary(e => e.GetType());
+
+    public static void AddDocumentacion(this IServiceCollection servicios) => servicios.AddOpenApi(opciones =>
+    {
+        opciones.AddDocumentTransformer((documento, _, _) =>
+        {
+            documento.Info.Title = "InfMen";
+            documento.Info.Description = ComoProbar;
+            documento.AddComponent<IOpenApiSecurityScheme>(Esquema, new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "El token que devuelve «Entrar con correo y clave»."
+            });
+            documento.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(Esquema, documento)] = [] }];
+            return Task.CompletedTask;
+        });
+        opciones.AddOperationTransformer((operacion, contexto, _) =>
+        {
+            if (contexto.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()) operacion.Security = [];
+            return Task.CompletedTask;
+        });
+        opciones.AddSchemaTransformer((esquema, contexto, _) =>
+        {
+            if (Ejemplos.TryGetValue(contexto.JsonTypeInfo.Type, out var ejemplo) && contexto.JsonPropertyInfo is null)
+            {
+                var json = contexto.ApplicationServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+                esquema.Examples = [JsonSerializer.SerializeToNode(ejemplo, ejemplo.GetType(), json)!];
+            }
+
+            return Task.CompletedTask;
+        });
+    });
+
+    public static void MapDocumentacion(this IEndpointRouteBuilder rutas)
+    {
+        rutas.MapOpenApi().AllowAnonymous();
+        // Sin telemetría, asistente ni fuentes externas: nada de lo que se prueba sale de la máquina.
+        rutas.MapScalarApiReference(o => o
+            .WithTitle("InfMen")
+            .AddPreferredSecuritySchemes(Esquema)
+            .EnablePersistentAuthentication()
+            .DisableTelemetry()
+            .DisableAgent()
+            .DisableMcp()
+            .DisableDefaultFonts()).AllowAnonymous();
+    }
+}

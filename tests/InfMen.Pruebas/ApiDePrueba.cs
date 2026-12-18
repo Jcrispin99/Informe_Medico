@@ -51,11 +51,23 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         await accion(ambito.ServiceProvider.GetRequiredService<InfMenDb>());
     }
 
-    public Task CrearUsuario(string correo, Rol rol) => ConBase(async db =>
+    public async Task<int> CrearUsuario(string correo, Rol rol)
     {
-        db.Add(new Usuario("Persona de prueba", Correo.Crear(correo), rol, Cifrador.Cifrar(Clave)));
-        await db.SaveChangesAsync();
-    });
+        var usuario = new Usuario("Persona de prueba", Correo.Crear(correo), rol, Cifrador.Cifrar(Clave));
+        await ConBase(db =>
+        {
+            db.Add(usuario);
+            return db.SaveChangesAsync();
+        });
+        return usuario.Id;
+    }
+
+    /// <summary>Un usuario nuevo de ese rol, con su sesión ya iniciada.</summary>
+    public async Task<(int Id, HttpClient Cliente)> Entrar(Rol rol)
+    {
+        var correo = $"{Guid.NewGuid():N}@infmen.test";
+        return (await CrearUsuario(correo, rol), await ClienteDe(correo));
+    }
 
     public async Task<HttpClient> ClienteDe(string correo)
     {

@@ -1,10 +1,11 @@
 using System.Security.Claims;
+using InfMen.Api.Comun;
 using InfMen.Api.Datos;
+using InfMen.Dominio.Usuarios;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace InfMen.Api.Sesion;
@@ -36,6 +37,7 @@ public static class SesionServicios
 
         // Todo pide sesión, salvo lo que diga AllowAnonymous.
         servicios.AddAuthorizationBuilder()
+            .AddPolicy(Permisos.SoloAdministrador, p => p.RequireRole(nameof(Rol.Administrador)))
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
     }
 
@@ -46,7 +48,7 @@ public static class SesionServicios
     private static async Task CargarUsuarioAsync(TokenValidatedContext contexto)
     {
         var db = contexto.HttpContext.RequestServices.GetRequiredService<InfMenDb>();
-        var id = int.Parse(contexto.Principal!.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+        var id = contexto.Principal!.Id();
         var usuario = await db.Usuarios.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Activo, contexto.HttpContext.RequestAborted);
         if (usuario is null)
         {

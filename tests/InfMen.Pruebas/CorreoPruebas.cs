@@ -1,3 +1,4 @@
+using InfMen.Dominio.Comun;
 using InfMen.Dominio.Usuarios;
 
 namespace InfMen.Pruebas;
@@ -26,6 +27,6 @@ public sealed class CorreoPruebas
     public void Rechaza_lo_que_no_es_un_correo(string? texto)
     {
         Assert.False(Correo.TryCrear(texto, out _));
-        Assert.Contains($"«{texto}»", Assert.Throws<ArgumentException>(() => Correo.Crear(texto)).Message);
+        Assert.Contains($"«{texto}»", Assert.Throws<ReglaIncumplidaException>(() => Correo.Crear(texto)).Message);
     }
 }

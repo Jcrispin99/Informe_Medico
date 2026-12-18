@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using InfMen.Api.Datos;
 using InfMen.Api.Sesion;
+using InfMen.Dominio.Comun;
 using InfMen.Dominio.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -96,7 +97,7 @@ public sealed class SesionPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba>
         await propia.InitializeAsync();
         await propia.ConBase(db => db.Usuarios.ExecuteDeleteAsync());
 
-        var error = await Assert.ThrowsAsync<ArgumentException>(
+        var error = await Assert.ThrowsAsync<ReglaIncumplidaException>(
             () => propia.CargarDatosIniciales(new AdminInicial(nombre, correo, clave)));
         Assert.Contains(mensaje, error.Message);
     }
