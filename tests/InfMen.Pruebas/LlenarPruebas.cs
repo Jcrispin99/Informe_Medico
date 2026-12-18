@@ -188,6 +188,9 @@ public sealed class LlenarPruebas(ApiDePrueba api) : CicloDelMes(api)
 
         await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 71 indicadores: 0.1, 0.2, 1.1.1, 1.1.2, 1.1.3, 1.2.1, 1.2.2, 1.2.3, 1.3.1, 1.3.2…");
         await SinActividad(ana, id);
+        await (await Guardar(ana, id, [.. Enumerable.Range(1, 10).Select(n => ($"5.{n}", (int?)null))])).Leer<EntregaDetalle>();
+        await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 10 indicadores: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10.");
+        await SinActividad(ana, id);
         await Guardar(ana, id, ("1.1.1", null), ("10.8", null));
         await Enviar(ana, id).Rechaza(HttpStatusCode.BadRequest, "Faltan 2 indicadores: 1.1.1, 10.8.");
         await Guardar(ana, id, ("10.8", 0));
