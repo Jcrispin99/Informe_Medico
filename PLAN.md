@@ -48,7 +48,7 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por empr
 | D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
 | D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
 | D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
-| D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas. No llena en nombre de un médico: cada entrega es de quien atendió. | [C] todos los accesos, [S] no llenar |
+| D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Cada valor que pone queda en el historial a su nombre. | [C] |
 
 ---
 
@@ -293,16 +293,17 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 **Casos especiales**
 
 - **Médico sin actividad en el mes:** usa «sin actividad» y envía en 0.
+- **Médico que no puede llenar:** el administrador llena y envía por él desde el reporte. Si ya estaba enviada, primero se devuelve con un motivo.
 - **Médico ausente:** el supervisor lo retira de ese reporte con un motivo y sus valores dejan de sumar. Si vuelve, se le devuelve la entrega y recupera lo que tenía. Si es el titular, primero se nombra a otro para ese mes.
 - **Cambio de titular en la orden:** vale para los meses que se abran después. Los reportes ya abiertos conservan el suyo.
 - **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de la empresa pasan al nuevo titular, que debe revisarlos y enviarlos.
 - **Empresa sin orden en el mes:** no se le abre reporte. Aparece en el tablero con ese motivo.
 
-**Permisos.** El administrador puede todo lo que puede el supervisor, y además maneja las cuentas. Donde este plan dice que algo lo hace el supervisor, también puede hacerlo el administrador. El historial guarda quién fue.
+**Permisos.** El administrador puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Donde este plan dice que algo lo hace el supervisor, también puede hacerlo el administrador. El historial guarda quién fue.
 
 | Acción | Médico | Supervisor | Administrador |
 |---|---|---|---|
-| Llenar y enviar su entrega | Solo en sus empresas | No | No |
+| Llenar y enviar una entrega | Solo la suya | No | La de cualquier médico, y queda a su nombre en el historial |
 | Ver el consolidado | Solo de sus empresas | Todas | Todas |
 | Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | Sí |
 | Ver el historial | No | Sí | Sí |
@@ -334,7 +335,7 @@ Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médic
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
 | **Valor** | Entrega, indicador, cantidad, detalle | Único por entrega e indicador. Un campo vacío no se guarda: así no se confunde con 0 |
 | **Explicación** | Entrega, aviso, texto | Una por aviso. Sin ella no se envía lo que no cuadra |
-| **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita. Los valores se anotan desde la primera devolución, no durante el primer borrador |
+| **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita. Los valores se anotan desde la primera devolución, no durante el primer borrador. Los que pone el administrador, siempre |
 
 El consolidado **se calcula** a partir de las entregas y no se guarda aparte. Así nunca queda distinto de lo que pusieron los médicos.
 

@@ -2,6 +2,29 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · El administrador llena por un médico
+
+El dueño del proyecto lo confirmó. Cambia lo que decía la entrada de abajo: ya no hay nada que el administrador no pueda hacer.
+
+| Qué | Por qué |
+|---|---|
+| Desde el mes o el reporte, «Llenar» abre la entrega de un médico que falta enviar | Es donde se ve que falta |
+| Todo valor que pone el administrador se anota, también en el primer borrador | Lo del médico en su primer borrador no se anota; lo de otra persona debe verse siempre |
+| Lo ya enviado se devuelve con un motivo antes de corregirlo | La misma regla para todos, y queda escrito por qué |
+| El reporte dice «Enviada el…» y «En la entrega de Ana Ruiz se explica…» | Antes decía que lo hizo ella, y pudo ser el administrador. El historial dice quién fue |
+| Supervisión no llena | No se pidió |
+
+**Cómo se comprobó**
+
+- 227 pruebas de la API y 188 de las pantallas. Las nuevas de cada regla fallaron antes del cambio.
+- Mutaciones: en la API, las 13 se detectan. En las pantallas, 204 y quedan 6 sin efecto visible.
+- En un navegador, con la API real: el administrador termina y envía la entrega de una médica, la devuelve, corrige un valor y el historial lo cuenta a su nombre. Supervisión no ve el botón.
+- 4 vistas a 390, 1000, 1440 y 1920 px, sin fallas.
+
+**Pendiente**
+
+- El médico no ve el historial, así que no se entera de que otra persona llenó por él.
+
 ## 2026-12-18 · Administrador con todos los accesos, y supervisión crea médicos
 
 Lo pidió el dueño del proyecto. Cambia dos cosas de las entradas de abajo: el administrador ya no solo mira los reportes, y supervisión ya no tiene que pedir las cuentas de los médicos.

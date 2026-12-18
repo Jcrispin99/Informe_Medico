@@ -18,7 +18,7 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 |---|---|---|
 | Médica | `ana@infmen.test` | Llenar un mes a medias, explicar un número que no cuadra y enviarlo |
 | Supervisora | `carla@infmen.test` | Cargar empresas con su logo, médicos y órdenes de servicio, crear la cuenta de un médico, ver cómo va cada una, devolver una entrega y cerrar un reporte |
-| Administrador | `admin@infmen.test` | Todo lo que hace la supervisora. Además, crear cualquier usuario, cambiar claves y quitar accesos |
+| Administrador | `admin@infmen.test` | Todo lo que hace la supervisora. Además, llenar por un médico, crear cualquier usuario, cambiar claves y quitar accesos |
 
 ## Estructura
 
@@ -175,10 +175,11 @@ ALTER ROLE db_datawriter ADD MEMBER [IIS APPPOOL\InfMen];
 | `POST`, `PUT` y `DELETE` en `/api/empresas/{id}/medicos` | Asignar médicos por fechas | Supervisor y administrador |
 | `POST` y `PUT` en `/api/empresas/{id}/ordenes` | Órdenes de servicio y su titular | Supervisor y administrador |
 | `GET`, `POST` y `PUT` en `/api/usuarios`, `PUT /{id}/clave` | Usuarios y claves | Administrador |
-| `GET /api/entregas?mes=2026-11` y `/{id}` | Mis entregas del mes. Sin `mes`, todo lo que me falta enviar | Médico, solo las suyas |
-| `PUT /api/entregas/{id}/valores` | Guardar solo lo que cambió. Sin `cantidad`, el campo queda vacío | Médico, solo las suyas |
-| `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas |
-| `POST /api/entregas/{id}/enviar` | Enviar. Si algo no cuadra, pide una explicación por aviso | Médico, solo las suyas |
+| `GET /api/entregas?mes=2026-11` | Mis entregas del mes. Sin `mes`, todo lo que me falta enviar | Médico, solo las suyas |
+| `GET /api/entregas/{id}` | Una entrega, con el mes anterior y los avisos | Médico, solo las suyas. Administrador, todas |
+| `PUT /api/entregas/{id}/valores` | Guardar solo lo que cambió. Sin `cantidad`, el campo queda vacío | Médico, solo las suyas. Administrador, todas |
+| `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas. Administrador, todas |
+| `POST /api/entregas/{id}/enviar` | Enviar. Si algo no cuadra, pide una explicación por aviso | Médico, solo las suyas. Administrador, todas |
 | `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada empresa. Sin `mes`, el último que terminó | Supervisor y administrador |
 | `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
 | `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico, los calculados y los avisos | El médico, solo de sus empresas |
