@@ -306,7 +306,8 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 | Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | No |
 | Ver el historial | No | Sí | Sí |
 | Exportar a Excel | Solo de sus empresas | Todas | Todas |
-| Empresas, órdenes, usuarios y catálogo | No | No | Sí |
+| Empresas, logo, médicos asignados y órdenes | No | Sí | Sí |
+| Usuarios y catálogo | No | No | Sí |
 
 ---
 
@@ -347,7 +348,7 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 | P4 | Tablero del mes | Supervisor | Qué empresas faltan y quién está atrasado |
 | P5 | Consolidado | Supervisor | Columna por médico, total, avisos, y botones para devolver o cerrar |
 | P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
-| P7 | Empresas | Administrador | Lista y ficha: datos, logo, órdenes y médicos |
+| P7 | Empresas | Supervisor y administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
 
 **Lo que debe lograr P3**

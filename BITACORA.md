@@ -2,6 +2,24 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Supervisión también carga empresas
+
+El dueño del proyecto lo pidió. Cambia lo que decía la entrada de abajo: ya no es solo del administrador.
+
+| Qué | Por qué |
+|---|---|
+| Supervisor y administrador crean y corrigen empresas, ponen el logo, asignan médicos y registran órdenes | Quien supervisa puede dejar lista una empresa y abrirle el mes sin esperar a nadie |
+| Las cuentas de usuario siguen siendo solo del administrador | Quien crea cuentas podría crearse una de administrador |
+| `GET /api/medicos` da solo el nombre de los médicos con acceso | Para asignar no hace falta ver correos ni las demás cuentas |
+| Sin médicos creados, supervisión lee a quién pedirlos | El enlace para crearlos no le serviría |
+
+**Cómo se comprobó**
+
+- 220 pruebas de la API y 172 de las pantallas. Las nuevas del permiso fallaron antes del cambio.
+- Mutaciones: en la API, las 12 del permiso y de la lista se detectan todas. En las tres pantallas que cambiaron, 188 y quedan 11 que son textos, tipos de campo o casos sin efecto visible. Medirlas mostró que la prueba de «tu sesión terminó» pasaba aunque no se volviera a la entrada; ya lo comprueba.
+- En un navegador, con la API real y como supervisora: crear una empresa, asignar dos médicos, quitar uno, registrar la orden y subir el logo. Escribir la dirección de Usuarios no la abre, y la API responde 403.
+- 10 vistas a 390, 1000, 1440 y 1920 px, sin fallas.
+
 ## 2026-12-18 · Pantallas de administración
 
 Empresas, logo, médicos asignados, órdenes de servicio y usuarios (P7 y la mitad de P8). Con ellas ya no hace falta Scalar para cargar los datos. El proyecto quedó conectado a GitHub.
