@@ -36,15 +36,13 @@ function Pantalla({ rol }: { rol: Rol }) {
   const [nombre, dato = ''] = useRuta();
   if (nombre === 'clave') return <CambiarClave />;
   if (nombre === 'reporte') return <ReporteSumado key={dato} id={dato} />;
-  const propia = rol === 'Administrador' && deAdministracion(nombre, dato);
-  if (propia) return propia;
-  if (rol !== 'Medico') return <Tablero mes={nombre === 'mes' ? dato : ''} />;
-  return nombre === 'entrega' ? <Llenar key={dato} id={dato} /> : <MisEmpresas />;
+  if (rol === 'Medico') return nombre === 'entrega' ? <Llenar key={dato} id={dato} /> : <MisEmpresas />;
+  if (nombre === 'empresas') return deEmpresas(dato);
+  if (nombre === 'usuarios' && rol === 'Administrador') return <Usuarios />;
+  return <Tablero mes={nombre === 'mes' ? dato : ''} />;
 }
 
-function deAdministracion(lugar: string | undefined, dato: string) {
-  if (lugar === 'usuarios') return <Usuarios />;
-  if (lugar !== 'empresas') return null;
+function deEmpresas(dato: string) {
   if (!dato) return <Empresas />;
   return dato === 'nueva' ? <EmpresaNueva /> : <FichaEmpresa key={dato} id={dato} />;
 }

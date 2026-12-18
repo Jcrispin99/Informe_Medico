@@ -43,7 +43,8 @@ test('si la API dice que la sesión terminó, vuelve a la entrada y explica por 
   entrarComo('Medico');
   servidor({ 'GET entregas': new Rechazo(401, '') });
   render(<App />);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión terminó. Vuelve a entrar.');
+  expect(await screen.findByRole('button', { name: 'Entrar' })).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión terminó. Vuelve a entrar.');
 });
 
 test('una sesión guardada que ya venció no sirve', () => {

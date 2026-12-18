@@ -2,8 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../src/App';
-import type { Empresa } from '../src/tipos';
-import { cuenta, empresa, enLista, entrarComo, Rechazo, servidor, tablero } from './servidor';
+import type { Empresa, Rol } from '../src/tipos';
+import { CATALOGO, cuenta, empresa, enLista, entrarComo, Rechazo, reporte, servidor, tablero } from './servidor';
 
 const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
 const pulsar = async (nombre: string | RegExp) => userEvent.click(await screen.findByRole('button', { name: nombre }));
@@ -15,47 +15,61 @@ const filas = () => screen.getAllByRole('listitem').map((li) => li.textContent);
 const LUIS = { id: 21, nombre: 'Luis Soto', activo: true };
 const CUENTAS = [cuenta(), cuenta({ ...LUIS, correo: 'luis@infmen.test', colegiatura: null }), cuenta({ id: 22, nombre: 'Carla Mendoza', correo: 'carla@infmen.test', rol: 'Supervisor', colegiatura: null })];
 
-async function abrir(hash: string, rutas: Record<string, unknown>) {
-  entrarComo('Administrador');
+async function abrir(hash: string, rutas: Record<string, unknown>, rol: Rol = 'Administrador') {
+  entrarComo(rol);
   location.hash = hash;
   const pedidos = servidor(rutas);
   render(<App />);
   await screen.findByRole('heading', { level: 1 });
   return pedidos;
 }
-const abrirFicha = (datos: Empresa = empresa(), rutas = {}) => abrir('/empresas/1', { 'GET empresas/1': datos, 'GET usuarios': CUENTAS, ...rutas });
+const MEDICOS = [{ id: 20, nombre: 'Ana Ruiz', activo: true }, LUIS];
+const abrirFicha = (datos: Empresa = empresa(), rutas = {}, rol?: Rol) => abrir('/empresas/1', { 'GET empresas/1': datos, 'GET medicos': MEDICOS, ...rutas }, rol);
 
 describe('moverse por la administración', () => {
-  test('administración tiene tres lugares; los demás, ninguno', async () => {
+  test('administración tiene tres lugares', async () => {
     await abrir('/empresas', { 'GET empresas': [enLista()] });
     const lugares = screen.getByRole('navigation', { name: 'Lugares' });
     expect(within(lugares).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Mes', '#/', null], ['Empresas', '#/empresas', 'page'], ['Usuarios', '#/usuarios', null]]);
   });
 
-  test('supervisión no entra, aunque escriba la dirección', async () => {
-    entrarComo('Supervisor');
+  test.each([['/', 'Mes'], ['/mes/2026-10', 'Mes'], ['/reporte/3', 'Mes'], ['/usuarios', 'Usuarios']])('en %s está marcado el lugar %s', async (hash, lugar) => {
+    await abrir(hash, { 'GET reportes': tablero(), 'GET reportes?mes=2026-10': tablero(), 'GET reportes/examenes?hasta=2026-11': [], 'GET reportes/3': reporte(), 'GET catalogo': CATALOGO, 'GET usuarios': CUENTAS });
+    expect(within(screen.getByRole('navigation', { name: 'Lugares' })).getAllByRole('link', { current: 'page' }).map((a) => a.textContent)).toEqual([lugar]);
+  });
+
+  test('supervisión carga empresas, pero no usuarios, aunque escriba la dirección', async () => {
+    await abrir('/usuarios', { 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] }, 'Supervisor');
+    expect(screen.getByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
+    expect(within(screen.getByRole('navigation', { name: 'Lugares' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Mes', 'Empresas']);
+    expect(screen.getByText('Ana Ruiz, supervisión')).toBeVisible();
+  });
+
+  test('un médico no tiene otros lugares, aunque escriba la dirección', async () => {
+    entrarComo('Medico');
     location.hash = '/empresas';
-    servidor({ 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] });
+    const mes = new Date(Date.now() - 5 * 3_600_000);
+    servidor({ 'GET entregas': [], [`GET entregas?mes=${new Date(Date.UTC(mes.getUTCFullYear(), mes.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)}`]: [] });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Todavía no tienes empresas por llenar' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Lugares' })).toBeNull();
   });
 
-  test('desde el mes se llega a la ficha de una empresa sin orden', async () => {
-    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: false, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+  test.each<Rol>(['Administrador', 'Supervisor'])('desde el mes, %s llega a la ficha de una empresa sin orden', async (rol) => {
+    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: false, motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
     await pulsar(/Servicios Lima/);
     expect(screen.getByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
   });
 
-  test('recién instalado, el mes lleva a agregar la primera empresa', async () => {
-    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [] }) });
+  test.each<Rol>(['Administrador', 'Supervisor'])('recién instalado, el mes lleva a %s a agregar la primera empresa', async (rol) => {
+    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [] }) }, rol);
     expect(screen.getByRole('link', { name: 'Agregar la primera empresa' })).toHaveAttribute('href', '#/empresas/nueva');
   });
 });
 
 describe('las empresas', () => {
   test('la lista dice a cuáles les falta la orden y abre la ficha', async () => {
-    await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenVigente: null }), enLista({ id: 3, razonSocial: 'Textiles', activa: false, ordenVigente: null })], 'GET empresas/2': empresa({ id: 2, razonSocial: 'Pesquera' }), 'GET usuarios': CUENTAS });
+    await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenVigente: null }), enLista({ id: 3, razonSocial: 'Textiles', activa: false, ordenVigente: null })], 'GET empresas/2': empresa({ id: 2, razonSocial: 'Pesquera' }), 'GET medicos': MEDICOS });
     expect(screen.getByRole('heading', { name: '1 empresa no tiene orden vigente' })).toBeVisible();
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.RUC 20123456786, orden OS-15, titular Ana RuizLista', 'PesqueraRUC 20123456786Sin orden vigente', 'TextilesRUC 20123456786Desactivada']);
     expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/2');
@@ -70,7 +84,7 @@ describe('las empresas', () => {
 
   test('agregar una empresa lleva a su ficha, en lo primero que le falta', async () => {
     const nueva = empresa({ medicos: [], ordenes: [] });
-    const pedidos = await abrir('/empresas/nueva', { 'POST empresas': nueva, 'GET empresas/1': nueva, 'GET usuarios': CUENTAS });
+    const pedidos = await abrir('/empresas/nueva', { 'POST empresas': nueva, 'GET empresas/1': nueva, 'GET medicos': MEDICOS });
     await escribir('RUC', ' 20123456786 ');
     await escribir('Razón social', 'Minera Ejemplo S.A.C.');
     await pulsar('Agregar la empresa');
@@ -150,11 +164,12 @@ test('si el logo no sirve, dice por qué', async () => {
 });
 
 describe('los médicos de una empresa', () => {
-  const enMedicos = async (datos?: Empresa, rutas = {}) => { const pedidos = await abrirFicha(datos, rutas); await pulsar(/^Médicos/); return pedidos; };
+  const enMedicos = async (datos?: Empresa, rutas = {}, rol?: Rol) => { const pedidos = await abrirFicha(datos, rutas, rol); await pulsar(/^Médicos/); return pedidos; };
 
   test('asigna a un médico activo, sin fecha de fin si no se pone', async () => {
-    const pedidos = await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET usuarios': [...CUENTAS, cuenta({ id: 30, nombre: 'Se Fue', activo: false })], 'POST empresas/1/medicos': empresa({ ordenes: [] }) });
+    const pedidos = await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'POST empresas/1/medicos': empresa({ ordenes: [] }) });
     await pulsar('Asignar un médico');
+    expect(screen.queryByRole('button', { name: 'Asignar un médico' })).toBeNull();
     expect(within(screen.getByLabelText('Médico')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elige', 'Ana Ruiz', 'Luis Soto']);
     await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Ana Ruiz');
     await escribir('Atiende desde', '2026-01-01');
@@ -164,8 +179,14 @@ describe('los médicos de una empresa', () => {
     expect(screen.queryByLabelText('Médico')).toBeNull();
   });
 
-  test('sin médicos creados, dice dónde crearlos', async () => {
-    await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET usuarios': [CUENTAS[2]] });
+  test('sin médicos creados, supervisión sabe a quién pedirlos', async () => {
+    await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET medicos': [] }, 'Supervisor');
+    expect(screen.getByText(/Pide a administración/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Crear un médico' })).toBeNull();
+  });
+
+  test('sin médicos creados, administración sabe dónde crearlos', async () => {
+    await enMedicos(empresa({ medicos: [], ordenes: [] }), { 'GET medicos': [] });
     expect(screen.getByRole('link', { name: 'Crear un médico' })).toHaveAttribute('href', '#/usuarios');
     expect(screen.queryByRole('button', { name: 'Asignar un médico' })).toBeNull();
   });
@@ -178,6 +199,24 @@ describe('los médicos de una empresa', () => {
     await pulsar('Guardar las fechas');
     expect(await screen.findByText('Del 1 de enero de 2026 al 31 de diciembre de 2026')).toBeVisible();
     expect(pedidos).toEqual([['PUT empresas/1/medicos/50', { medicoId: 20, desde: '2026-01-01', hasta: '2026-12-31' }]]);
+    expect(screen.queryByRole('button', { name: 'Guardar las fechas' })).toBeNull();
+    await pulsar('Cambiar las fechas de Luis Soto');
+    expect(screen.getByLabelText('Hasta (opcional)')).toHaveValue('2026-12-31');
+  });
+
+  test('avisa quién ya no tiene acceso', async () => {
+    await enMedicos(empresa({ medicos: [...empresa().medicos, { id: 51, medico: { ...LUIS, activo: false }, desde: '2026-01-01', hasta: null }] }));
+    expect(filas().filter((f) => f?.includes('Desde el'))).toEqual([expect.stringMatching(/^Ana RuizDesde/), expect.stringMatching(/^Luis Soto, sin accesoDesde/)]);
+  });
+
+  test('quita a un médico asignado por error', async () => {
+    const otro = { id: 51, medico: LUIS, desde: '2026-01-01', hasta: null };
+    const pedidos = await enMedicos(empresa({ medicos: [...empresa().medicos, otro] }), { 'DELETE empresas/1/medicos/51': empresa() });
+    expect(screen.queryByText(/Si dejó de atender/)).toBeNull();
+    await pulsar('Quitar a Luis Soto');
+    await pulsar('Sí, quitar');
+    await waitFor(() => expect(screen.queryByText('Luis Soto')).toBeNull());
+    expect(pedidos.map(([ruta]) => ruta)).toEqual(['DELETE empresas/1/medicos/51']);
   });
 
   test('quitar pide confirmar, y si la regla lo impide dice por qué', async () => {

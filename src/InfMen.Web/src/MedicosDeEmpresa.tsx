@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { rango } from './fechas';
 import type { Cambiar } from './FichaEmpresa';
 import { type Entrada, Formulario } from './Formulario';
-import type { Asignacion, Cuenta, Empresa } from './tipos';
+import { useSesion } from './sesion';
+import type { Asignacion, Empresa, Medico } from './tipos';
 
 const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
   { nombre: 'desde', etiqueta: 'Atiende desde', tipo: 'date', valor: asignacion?.desde ?? null },
@@ -10,10 +11,9 @@ const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
 ];
 
 /** Quién atiende a la empresa y desde cuándo. Cada mes se abre una entrega por cada médico que la atendió. */
-export function MedicosDeEmpresa({ empresa, cuentas, cambiar }: { empresa: Empresa; cuentas: Cuenta[]; cambiar: Cambiar }) {
+export function MedicosDeEmpresa({ empresa, medicos, cambiar }: { empresa: Empresa; medicos: Medico[]; cambiar: Cambiar }) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrar = () => setAbierto(null);
-  const medicos = cuentas.filter((c) => c.rol === 'Medico' && c.activo);
   return (
     <>
       <p className="suave">Cada mes, quien atendió a la empresa al menos un día recibe su parte del reporte.</p>
@@ -46,9 +46,17 @@ export function MedicosDeEmpresa({ empresa, cuentas, cambiar }: { empresa: Empre
         <div className="botones">
           {medicos.length > 0
             ? <button type="button" className="boton principal" onClick={() => setAbierto('nuevo')}>Asignar un médico</button>
-            : <><p>Todavía no hay médicos con acceso.</p><a className="boton principal" href="#/usuarios">Crear un médico</a></>}
+            : <SinMedicos />}
         </div>
       )}
     </>
   );
+}
+
+/** Las cuentas las crea administración. */
+function SinMedicos() {
+  const { usuario } = useSesion();
+  return usuario.rol === 'Administrador'
+    ? <><p>Todavía no hay médicos con acceso.</p><a className="boton principal" href="#/usuarios">Crear un médico</a></>
+    : <p>Todavía no hay médicos con acceso. Pide a administración que cree la cuenta del médico.</p>;
 }

@@ -11,7 +11,7 @@ import { OrdenesDeEmpresa } from './OrdenesDeEmpresa';
 import { subirLogo } from './recursos';
 import { Indice } from './Secciones';
 import { useSesion } from './sesion';
-import type { Cuenta, Empresa } from './tipos';
+import type { Empresa, Medico } from './tipos';
 import { useAccion, useDatos } from './useDatos';
 
 type Dato = 'ruc' | 'razonSocial' | 'nombreComercial' | 'direccion' | 'correo' | 'telefono' | 'contacto';
@@ -40,8 +40,8 @@ function partesDe({ activa, tieneLogo, medicos, ordenes }: Empresa) {
 }
 
 async function abrir(api: Api, id: string) {
-  const [empresa, cuentas] = await Promise.all([api.leer<Empresa>(`empresas/${id}`), api.leer<Cuenta[]>('usuarios')]);
-  return { empresa, cuentas };
+  const [empresa, medicos] = await Promise.all([api.leer<Empresa>(`empresas/${id}`), api.leer<Medico[]>('medicos')]);
+  return { empresa, medicos };
 }
 
 export function FichaEmpresa({ id }: { id: string }) {
@@ -50,7 +50,7 @@ export function FichaEmpresa({ id }: { id: string }) {
   return datos ? <Ficha {...datos} alCambiar={(empresa) => poner({ ...datos, empresa })} /> : <Esperando error={error} recargar={recargar} />;
 }
 
-function Ficha({ empresa, cuentas, alCambiar }: { empresa: Empresa; cuentas: Cuenta[]; alCambiar: (empresa: Empresa) => void }) {
+function Ficha({ empresa, medicos, alCambiar }: { empresa: Empresa; medicos: Medico[]; alCambiar: (empresa: Empresa) => void }) {
   const { api } = useSesion();
   const [logos, setLogos] = useState(0);
   const partes = partesDe(empresa);
@@ -77,7 +77,7 @@ function Ficha({ empresa, cuentas, alCambiar }: { empresa: Empresa; cuentas: Cue
       <h1>{partes[paso]?.nombre}</h1>
       {paso === 0 && <DatosDeEmpresa empresa={empresa} cambiar={cambiar} />}
       {paso === 1 && <PonerLogo subir={subir} />}
-      {paso === 2 && <MedicosDeEmpresa empresa={empresa} cuentas={cuentas} cambiar={cambiar} />}
+      {paso === 2 && <MedicosDeEmpresa empresa={empresa} medicos={medicos} cambiar={cambiar} />}
       {paso === 3 && <OrdenesDeEmpresa empresa={empresa} cambiar={cambiar} />}
     </Marco>
   );
