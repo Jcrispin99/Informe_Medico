@@ -75,11 +75,12 @@ public static class Documentacion
     public static void MapDocumentacion(this IEndpointRouteBuilder rutas)
     {
         rutas.MapOpenApi().AllowAnonymous();
-        // Sin telemetría, asistente ni fuentes externas: nada de lo que se prueba sale de la máquina.
+        // Sin telemetría, asistente, fuentes externas ni botones para publicar: nada de lo que se prueba sale de la máquina.
         rutas.MapScalarApiReference(o => o
             .WithTitle("InfMen")
             .AddPreferredSecuritySchemes(Esquema)
             .EnablePersistentAuthentication()
+            .HideDeveloperTools()
             .DisableTelemetry()
             .DisableAgent()
             .DisableMcp()

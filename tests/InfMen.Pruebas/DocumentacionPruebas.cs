@@ -7,10 +7,18 @@ namespace InfMen.Pruebas;
 /// <summary>La página /scalar se arma con este documento: si falla aquí, no se puede probar la API a mano.</summary>
 public sealed class DocumentacionPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba>
 {
-    private async Task<JsonNode> Documento()
+    private HttpClient EnDesarrollo() => api.WithWebHostBuilder(b => b.UseEnvironment("Development")).CreateClient();
+
+    private async Task<JsonNode> Documento() => (await EnDesarrollo().GetFromJsonAsync<JsonNode>("/openapi/v1.json"))!;
+
+    [Fact]
+    public async Task La_pagina_no_manda_nada_a_internet()
     {
-        var app = api.WithWebHostBuilder(b => b.UseEnvironment("Development"));
-        return (await app.CreateClient().GetFromJsonAsync<JsonNode>("/openapi/v1.json"))!;
+        var pagina = await EnDesarrollo().GetStringAsync("/scalar/");
+
+        Assert.Matches("\"telemetry\": ?false", pagina);
+        Assert.Matches("\"showDeveloperTools\": ?\"never\"", pagina);
+        Assert.Matches("\"withDefaultFonts\": ?false", pagina);
     }
 
     [Fact]
