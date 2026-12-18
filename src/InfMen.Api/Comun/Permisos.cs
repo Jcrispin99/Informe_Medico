@@ -9,6 +9,9 @@ public static class Permisos
     public const string SoloAdministrador = nameof(SoloAdministrador);
     public const string SoloSupervisor = nameof(SoloSupervisor);
 
+    /// <summary>Crear y corregir empresas, asignarles médicos y registrar sus órdenes.</summary>
+    public const string CargarEmpresas = nameof(CargarEmpresas);
+
     /// <summary>El supervisor y el administrador ven todas las empresas.</summary>
     public const string VerTodo = nameof(VerTodo);
 

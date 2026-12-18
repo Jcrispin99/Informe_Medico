@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using InfMen.Api.Comun;
 using InfMen.Api.Empresas;
+using InfMen.Api.Usuarios;
 using InfMen.Dominio.Comun;
 using InfMen.Dominio.Empresas;
 using InfMen.Dominio.Usuarios;
@@ -124,14 +125,70 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
     // --- Quién puede qué
 
+    [Fact]
+    public async Task El_supervisor_carga_una_empresa_de_principio_a_fin()
+    {
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+        var (_, supervisor) = await api.Entrar(Rol.Supervisor);
+        var empresa = await (await supervisor.PostAsJsonAsync("/api/empresas", Datos())).Leer<EmpresaDetalle>();
+        var ruta = $"/api/empresas/{empresa.Id}";
+
+        Assert.Equal(HttpStatusCode.NoContent, (await supervisor.PutAsync($"{ruta}/logo", Archivo(Png))).StatusCode);
+        var asignada = await (await supervisor.PostAsJsonAsync($"{ruta}/medicos", new AsignacionDatos(medico, Dia(1, 1), null))).Leer<EmpresaDetalle>();
+        var rutaMedico = $"{ruta}/medicos/{Assert.Single(asignada.Medicos).Id}";
+        await (await supervisor.PutAsJsonAsync(rutaMedico, new AsignacionDatos(medico, Dia(1, 2), null))).Leer<EmpresaDetalle>();
+        var ordenada = await (await supervisor.PostAsJsonAsync($"{ruta}/ordenes", new OrdenDatos("OS-1", Dia(2, 1), null, medico))).Leer<EmpresaDetalle>();
+        var rutaOrden = $"{ruta}/ordenes/{Assert.Single(ordenada.Ordenes).Id}";
+        await (await supervisor.PutAsJsonAsync(rutaOrden, new OrdenDatos("OS-2", Dia(2, 1), null, medico))).Leer<EmpresaDetalle>();
+        var final = await (await supervisor.PutAsJsonAsync(ruta, Datos(empresa.Ruc) with { RazonSocial = "Otro nombre", Activa = false })).Leer<EmpresaDetalle>();
+
+        Assert.Equal(("Otro nombre", false, true), (final.RazonSocial, final.Activa, final.TieneLogo));
+        Assert.Equal(Dia(1, 2), Assert.Single(final.Medicos).Desde);
+        Assert.Equal("OS-2", Assert.Single(final.Ordenes).Numero);
+    }
+
+    [Fact]
+    public async Task El_supervisor_quita_una_asignacion_hecha_por_error()
+    {
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+        var (_, supervisor) = await api.Entrar(Rol.Supervisor);
+        var empresa = await Crear();
+        var asignada = await (await Asignar(empresa.Id, medico, Dia(1, 1))).Leer<EmpresaDetalle>();
+
+        var final = await (await supervisor.DeleteAsync($"/api/empresas/{empresa.Id}/medicos/{asignada.Medicos.Single().Id}")).Leer<EmpresaDetalle>();
+
+        Assert.Empty(final.Medicos);
+    }
+
     [Theory]
-    [InlineData(Rol.Medico)]
     [InlineData(Rol.Supervisor)]
-    public async Task Solo_el_administrador_cambia_datos(Rol rol)
+    [InlineData(Rol.Administrador)]
+    public async Task Quien_asigna_ve_solo_a_los_medicos_con_acceso_y_sin_su_correo(Rol rol)
     {
         var (id, cliente) = await api.Entrar(rol);
+        async Task<int> Medico(string nombre, bool activo)
+        {
+            var medico = (await api.Entrar(Rol.Medico)).Id;
+            await (await _admin.PutAsJsonAsync($"/api/usuarios/{medico}", new UsuarioCambios(nombre, $"{Guid.NewGuid():N}@infmen.test", null, activo))).Leer<UsuarioDetalle>();
+            return medico;
+        }
+        var (zoe, ana, sinAcceso) = (await Medico("Zoe Paz", true), await Medico("Ana Ruiz", true), await Medico("Se Fue", false));
+
+        var respuesta = await cliente.GetAsync("/api/medicos");
+        var lista = await respuesta.Leer<List<MedicoDto>>();
+
+        Assert.Equal([new MedicoDto(ana, "Ana Ruiz", true), new MedicoDto(zoe, "Zoe Paz", true)], lista.Where(m => m.Id == ana || m.Id == zoe));
+        Assert.DoesNotContain(lista, m => m.Id == sinAcceso || m.Id == id);
+        Assert.DoesNotContain("@", await respuesta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task El_medico_no_cambia_datos_ni_ve_a_los_demas_medicos()
+    {
+        var (id, cliente) = await api.Entrar(Rol.Medico);
         var ruta = $"/api/empresas/{(await Crear()).Id}";
 
+        await cliente.GetAsync("/api/medicos").Rechaza(HttpStatusCode.Forbidden);
         await cliente.PostAsJsonAsync("/api/empresas", Datos()).Rechaza(HttpStatusCode.Forbidden);
         await cliente.PutAsJsonAsync(ruta, Datos()).Rechaza(HttpStatusCode.Forbidden);
         await cliente.PutAsync($"{ruta}/logo", Archivo(Png)).Rechaza(HttpStatusCode.Forbidden);

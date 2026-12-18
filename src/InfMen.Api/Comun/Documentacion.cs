@@ -27,8 +27,8 @@ public static class Documentacion
 
         Los ejemplos ya vienen llenos; solo cambia los `id` por los que te salieron. Orden sugerido:
 
-        - **Administrador:** crea un médico y un supervisor, crea una empresa, asígnale el médico y agrega la orden de servicio.
-        - **Supervisor:** abre el mes.
+        - **Administrador:** crea un médico y un supervisor.
+        - **Supervisor:** crea una empresa, asígnale el médico, agrega la orden de servicio y abre el mes.
         - **Médico:** busca su entrega, guarda valores, pone 0 en lo que no tuvo y envía.
         - **Supervisor:** mira el reporte sumado, devuelve o cierra.
 

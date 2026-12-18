@@ -3,6 +3,7 @@ using InfMen.Api.Comun;
 using InfMen.Api.Datos;
 using InfMen.Dominio.Comun;
 using InfMen.Dominio.Empresas;
+using InfMen.Dominio.Usuarios;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,13 +18,18 @@ public static class EmpresaEndpoints
         ver.MapGet("{id:int}", VerAsync).WithSummary("Una empresa, con sus órdenes y médicos");
         ver.MapGet("{id:int}/logo", VerLogoAsync).WithSummary("La imagen del logo");
 
-        var cambiar = rutas.MapGroup("/api/empresas").WithTags("Empresas").RequireAuthorization(Permisos.SoloAdministrador);
+        var cambiar = rutas.MapGroup("/api/empresas").WithTags("Empresas").RequireAuthorization(Permisos.CargarEmpresas);
         cambiar.MapPost("", CrearAsync).WithSummary("Crear una empresa");
         cambiar.MapPut("{id:int}", CorregirAsync).WithSummary("Corregir o desactivar una empresa");
         // Sin token antifalsificación: la sesión va en una cabecera, no en una cookie.
         cambiar.MapPut("{id:int}/logo", PonerLogoAsync).DisableAntiforgery().WithSummary("Subir o reemplazar el logo (PNG o JPG, hasta 1 MB)");
 
-        var medicos = rutas.MapGroup("/api/empresas/{id:int}/medicos").WithTags("Médicos de la empresa").RequireAuthorization(Permisos.SoloAdministrador);
+        rutas.MapGet("/api/medicos", (InfMenDb db, CancellationToken cancelacion) =>
+                db.Usuarios.Where(u => u.Rol == Rol.Medico && u.Activo).OrderBy(u => u.Nombre)
+                    .Select(u => new MedicoDto(u.Id, u.Nombre, u.Activo)).ToListAsync(cancelacion))
+            .WithTags("Médicos de la empresa").RequireAuthorization(Permisos.CargarEmpresas).WithSummary("Médicos que se pueden asignar");
+
+        var medicos = rutas.MapGroup("/api/empresas/{id:int}/medicos").WithTags("Médicos de la empresa").RequireAuthorization(Permisos.CargarEmpresas);
         medicos.MapPost("", AsignarAsync).WithSummary("Asignar un médico");
         medicos.MapPut("{asignacionId:int}", (int id, int asignacionId, AsignacionDatos datos, InfMenDb db, CancellationToken cancelacion) =>
                 CambiarAsync(db, id, e => e.CambiarAsignacion(asignacionId, datos.Periodo()), cancelacion))
@@ -32,7 +38,7 @@ public static class EmpresaEndpoints
                 CambiarAsync(db, id, e => e.QuitarAsignacion(asignacionId), cancelacion))
             .WithSummary("Quitar una asignación hecha por error");
 
-        var ordenes = rutas.MapGroup("/api/empresas/{id:int}/ordenes").WithTags("Órdenes de servicio").RequireAuthorization(Permisos.SoloAdministrador);
+        var ordenes = rutas.MapGroup("/api/empresas/{id:int}/ordenes").WithTags("Órdenes de servicio").RequireAuthorization(Permisos.CargarEmpresas);
         ordenes.MapPost("", (int id, OrdenDatos datos, InfMenDb db, CancellationToken cancelacion) =>
                 CambiarAsync(db, id, e => { e.AgregarOrden(datos.Numero, datos.Periodo(), datos.TitularId ?? 0); return true; }, cancelacion))
             .WithSummary("Agregar una orden");
