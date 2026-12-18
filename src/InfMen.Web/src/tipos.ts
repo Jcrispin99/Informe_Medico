@@ -31,7 +31,7 @@ export interface EntregaResumen {
 /** Sin cantidad, el campo está vacío. */
 export interface Valor { codigo: string; cantidad: number | null; detalle: string | null; mesAnterior: number | null }
 export interface AvisoDeEntrega { regla: string; mensaje: string; codigos: string[]; explicacion: string | null }
-export interface Entrega extends EntregaResumen { valores: Valor[]; avisos: AvisoDeEntrega[] }
+export interface Entrega extends EntregaResumen { medico: string; valores: Valor[]; avisos: AvisoDeEntrega[] }
 export interface ValorNuevo { codigo: string; cantidad: number | null; detalle: string | null }
 
 export interface Avance {

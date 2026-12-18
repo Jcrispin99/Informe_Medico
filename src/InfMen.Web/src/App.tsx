@@ -36,7 +36,8 @@ function Pantalla({ rol }: { rol: Rol }) {
   const [nombre, dato = ''] = useRuta();
   if (nombre === 'clave') return <CambiarClave />;
   if (nombre === 'reporte') return <ReporteSumado key={dato} id={dato} />;
-  if (rol === 'Medico') return nombre === 'entrega' ? <Llenar key={dato} id={dato} /> : <MisEmpresas />;
+  if (nombre === 'entrega' && rol !== 'Supervisor') return <Llenar key={dato} id={dato} />;
+  if (rol === 'Medico') return <MisEmpresas />;
   if (nombre === 'empresas') return deEmpresas(dato);
   if (nombre === 'usuarios' && rol === 'Administrador') return <Usuarios />;
   return <Tablero mes={nombre === 'mes' ? dato : ''} />;

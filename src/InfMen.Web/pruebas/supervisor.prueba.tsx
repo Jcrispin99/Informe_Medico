@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { App } from '../src/App';
-import type { Movimiento } from '../src/tipos';
+import type { Movimiento, Reporte, Rol } from '../src/tipos';
 import { avance, CATALOGO, entrarComo, LUIS, Rechazo, reporte, servidor, tablero } from './servidor';
 
 const EXAMENES = [null, 151, 163, 158, 172, 122].map((total, i) => ({ mes: `2026-${String(i + 6).padStart(2, '0')}`, total }));
@@ -75,11 +75,11 @@ describe('el inicio del supervisor', () => {
     render(<App />);
     await userEvent.click(await empresa(/Minera/));
     expect(await empresa(/Minera/)).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByText('Hay más programados que cesados. Mira «Programados». Ana Ruiz explica: «Se citó a cesados de octubre»')).toBeVisible();
-    expect(screen.getAllByText('Envió el 3 de diciembre, 14:10')).toHaveLength(2);
+    expect(await screen.findByText('Hay más programados que cesados. Mira «Programados». En la entrega de Ana Ruiz se explica: «Se citó a cesados de octubre»')).toBeVisible();
+    expect(screen.getAllByText('Enviada el 3 de diciembre, 14:10')).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Ver el reporte completo' })).toHaveAttribute('href', '#/reporte/3');
     await userEvent.click(await empresa(/Minera/));
-    expect(screen.queryByText(/Ana Ruiz explica/)).toBeNull();
+    expect(screen.queryByText(/se explica/)).toBeNull();
   });
 
   test('devuelve una entrega con un motivo', async () => {
@@ -155,6 +155,34 @@ describe('el inicio del supervisor', () => {
     expect(await screen.findByRole('button', { name: 'Devolver a Ana Ruiz' })).toBeVisible();
     await userEvent.click(boton('Cerrar el reporte'));
     await waitFor(() => expect(pedidos.map(([ruta]) => ruta)).toEqual(['POST reportes/abrir', 'POST reportes/3/cerrar']));
+  });
+});
+
+describe('llenar por un médico', () => {
+  const CUATRO = reporte({ estado: 'Abierto', entregas: [avance(), { ...LUIS, estado: 'Borrador' }, avance({ id: 9, medico: { id: 22, nombre: 'Rosa Quispe', activo: true }, estado: 'Devuelta' }), avance({ id: 10, medico: { id: 23, nombre: 'Berta Díaz', activo: true }, estado: 'Retirada' })] });
+  const enlaces = async (rol: Rol, datos: Reporte) => {
+    entrarComo(rol);
+    location.hash = '/reporte/3';
+    servidor({ ...API, 'GET reportes/3': datos });
+    render(<App />);
+    await screen.findByRole('table');
+    return screen.queryAllByRole('link', { name: /^Llenar/ }).map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]);
+  };
+
+  test('administración llega desde el reporte a lo que falta enviar', async () => {
+    expect(await enlaces('Administrador', CUATRO)).toEqual([['Llenar por Luis Soto', '#/entrega/8'], ['Llenar por Rosa Quispe', '#/entrega/9']]);
+  });
+
+  test('cada renglón dice quién es titular y cuánto lleva', async () => {
+    await enlaces('Administrador', reporte({ estado: 'Abierto', entregas: [avance({ estado: 'Borrador', llenos: 0 }), { ...LUIS, estado: 'Borrador' }] }));
+    const renglon = (nombre: string) => screen.getByText(nombre, { selector: '.renglon strong' }).parentElement;
+    expect(renglon('Ana Ruiz')).toHaveTextContent(/^Ana Ruiz, titularSin empezar\.$/);
+    expect(renglon('Luis Soto')).toHaveTextContent(/^Luis SotoLleva 2 de 3\.$/);
+    expect(screen.queryByText(/^Lo cerró/)).toBeNull();
+  });
+
+  test.each<Rol>(['Supervisor', 'Medico'])('%s no llena por otro', async (rol) => {
+    expect(await enlaces(rol, CUATRO)).toEqual([]);
   });
 });
 
@@ -238,8 +266,10 @@ describe('el reporte sumado', () => {
   });
 
   test.each<[Partial<Movimiento>, string]>([
-    [{ accion: 'ValorCambiado', codigo: '1.3.1', antes: '4', despues: null }, 'Carla cambió «Cesados» de 4 a vacío'],
-    [{ accion: 'Enviada' }, 'Carla envió su entrega'],
+    [{ accion: 'ValorCambiado', medico: 'Carla', codigo: '1.3.1', antes: '4', despues: null }, 'Carla cambió «Cesados» de 4 a vacío'],
+    [{ accion: 'ValorCambiado', medico: 'Luis Soto', codigo: '1.3.1', antes: null, despues: '4' }, 'Carla cambió «Cesados» de vacío a 4 en la entrega de Luis Soto'],
+    [{ accion: 'Enviada', medico: 'Carla' }, 'Carla envió su entrega'],
+    [{ accion: 'Enviada', medico: 'Luis Soto' }, 'Carla envió la entrega de Luis Soto'],
     [{ accion: 'Retirada', medico: 'Luis Soto', motivo: 'Vacaciones' }, 'Carla retiró a Luis Soto: «Vacaciones»'],
     [{ accion: 'TitularCambiado', medico: 'Luis Soto' }, 'Carla nombró titular a Luis Soto'],
     [{ accion: 'Cerrado' }, 'Carla cerró el reporte'],

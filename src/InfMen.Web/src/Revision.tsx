@@ -10,12 +10,14 @@ const LARGO_MOTIVO = 500;
 function comoVa(a: Avance) {
   const lleva = a.llenos ? `Lleva ${a.llenos} de ${a.total}.` : 'Sin empezar.';
   switch (a.estado) {
-    case 'Enviada': return a.enviadaEl ? `Envió el ${momento(a.enviadaEl)}` : 'Enviada';
+    case 'Enviada': return a.enviadaEl ? `Enviada el ${momento(a.enviadaEl)}` : 'Enviada';
     case 'Devuelta': return `Devuelta: «${a.observacion}». ${lleva}`;
     case 'Retirada': return `Fuera de este mes: «${a.observacion}»`;
     case 'Borrador': return lleva;
   }
 }
+
+const sinEnviar = ({ estado }: Avance) => estado === 'Borrador' || estado === 'Devuelta';
 
 /** Una decisión que necesita un motivo antes de hacerse. */
 interface Pregunta { texto: string; boton: string; hacer: (motivo: string) => Promise<Reporte> }
@@ -75,9 +77,10 @@ export function Revision({ catalogo, reporte, completa = false, alCambiar }: Dat
         <div key={a.id} className="renglon">
           <span><strong>{a.medico.nombre}</strong>{a.esTitular && ', titular'}<small>{comoVa(a)}</small></span>
           {acciones(a).map(({ boton, aQuien, pregunta: p }) => <button type="button" key={boton} className="boton" aria-label={`${boton} ${aQuien}`} onClick={() => { olvidarError(); setPregunta(p); }}>{boton}</button>)}
+          {usuario.rol === 'Administrador' && sinEnviar(a) && <a className="boton" href={`#/entrega/${a.id}`} aria-label={`Llenar por ${a.medico.nombre}`}>Llenar</a>}
         </div>
       ))}
-      {reporte.avisos.map((a) => <p key={a.regla} className="atento">{[a.mensaje, enFrase('Mira', nombresDe(catalogo, a.codigos)), ...a.explicaciones.map((e) => `${e.medico} explica: «${e.texto}»`)].join(' ')}</p>)}
+      {reporte.avisos.map((a) => <p key={a.regla} className="atento">{[a.mensaje, enFrase('Mira', nombresDe(catalogo, a.codigos)), ...a.explicaciones.map((e) => `En la entrega de ${e.medico} se explica: «${e.texto}»`)].join(' ')}</p>)}
       {reporte.cerradoPor && reporte.cerradoEl && <p className="suave">Lo cerró {reporte.cerradoPor} el {momento(reporte.cerradoEl)}.</p>}
       {pregunta && <PedirMotivo key={pregunta.texto} pregunta={pregunta} ocupado={ocupado} alConfirmar={(motivo) => decidir(() => pregunta.hacer(motivo))} alCancelar={() => setPregunta(null)} />}
       {error && <p role="alert" className="error">{error}</p>}

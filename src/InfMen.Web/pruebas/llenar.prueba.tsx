@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { App } from '../src/App';
 import type { Entrega, ValorNuevo } from '../src/tipos';
-import { CATALOGO, entrarComo, entrega, Rechazo, servidor } from './servidor';
+import { CATALOGO, entrarComo, entrega, Rechazo, servidor, tablero } from './servidor';
 
 /** Una API que guarda de verdad lo que le mandan, y avisa si 1.3.2 pasa a 1.3.1. */
 function conEntrega(inicial: Entrega = entrega()) {
@@ -138,8 +138,33 @@ describe('llenar el mes', () => {
   test('una entrega devuelta muestra qué pidió el supervisor', async () => {
     conEntrega(entrega({ estado: 'Devuelta', observacion: 'Revisa los aptos' }));
     await abrir();
-    expect(screen.getByText(/Revisa los aptos/)).toBeVisible();
+    expect(screen.getByText('Te la devolvieron: «Revisa los aptos»')).toBeVisible();
     expect(campo('Programados')).toBeEnabled();
+  });
+
+  test('administración llena por un médico, y sabe que queda a su nombre', async () => {
+    entrarComo('Administrador');
+    const pedidos = conEntrega({ ...COMPLETA, estado: 'Devuelta', observacion: 'Lo corrige administración' });
+    await abrir();
+    expect(screen.getByText('Llenas por Ana Ruiz. Cada cambio queda en el historial a tu nombre.')).toBeVisible();
+    expect(screen.getByText('Devuelta: «Lo corrige administración»')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Mes' })).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(boton('Enviar a revisión'));
+    expect(await screen.findByText('Enviado. Para corregir algo, devuélvelo desde el reporte.')).toBeVisible();
+    expect(pedidos.map(([ruta]) => ruta)).toEqual(['POST entregas/7/enviar']);
+  });
+
+  test('un médico llena lo suyo, sin avisos de más', async () => {
+    conEntrega();
+    await abrir();
+    expect(screen.queryByText(/Llenas por/)).toBeNull();
+  });
+
+  test('supervisión no llena, aunque escriba la dirección', async () => {
+    entrarComo('Supervisor');
+    servidor({ 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
   });
 
   test('una ya enviada solo se mira', async () => {

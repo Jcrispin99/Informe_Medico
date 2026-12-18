@@ -5,7 +5,7 @@ import type { Rol } from './tipos';
 
 const CARGO = { Medico: 'medicina ocupacional', Supervisor: 'supervisión', Administrador: 'administración' };
 
-const MES = { nombre: 'Mes', ruta: '#/', pantallas: ['', 'mes', 'reporte'] };
+const MES = { nombre: 'Mes', ruta: '#/', pantallas: ['', 'mes', 'reporte', 'entrega'] };
 const EMPRESAS = { nombre: 'Empresas', ruta: '#/empresas', pantallas: ['empresas'] };
 const USUARIOS = { nombre: 'Usuarios', ruta: '#/usuarios', pantallas: ['usuarios'] };
 /** A dónde puede ir cada quien, y qué pantallas son de cada lugar. */

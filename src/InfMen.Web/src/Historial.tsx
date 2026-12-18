@@ -5,10 +5,11 @@ import { useSesion } from './sesion';
 import type { Accion, Movimiento, Seccion } from './tipos';
 import { mensajeDe } from './useDatos';
 
+const deOtro = (m: Movimiento) => m.medico !== null && m.medico !== m.quien;
 const QUE_HIZO: Record<Accion, (m: Movimiento, indicador: string) => string> = {
   Abierto: () => 'abrió el mes',
-  ValorCambiado: (m, indicador) => `cambió «${indicador}» de ${m.antes ?? 'vacío'} a ${m.despues ?? 'vacío'}`,
-  Enviada: () => 'envió su entrega',
+  ValorCambiado: (m, indicador) => `cambió «${indicador}» de ${m.antes ?? 'vacío'} a ${m.despues ?? 'vacío'}${deOtro(m) ? ` en la entrega de ${m.medico}` : ''}`,
+  Enviada: (m) => (deOtro(m) ? `envió la entrega de ${m.medico}` : 'envió su entrega'),
   Devuelta: (m) => `devolvió la entrega de ${m.medico}`,
   Retirada: (m) => `retiró a ${m.medico}`,
   TitularCambiado: (m) => `nombró titular a ${m.medico}`,

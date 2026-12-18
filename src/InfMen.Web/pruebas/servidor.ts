@@ -37,7 +37,7 @@ export const resumen = (cambios: Partial<EntregaResumen> = {}): EntregaResumen =
   id: 7, reporteId: 3, empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, mes: '2026-11', limite: '2099-12-05', estado: 'Borrador', esTitular: true, llenos: 2, total: 4, observacion: null, ...cambios,
 });
 export const entrega = (cambios: Partial<Entrega> = {}): Entrega => ({
-  ...resumen(), avisos: [],
+  ...resumen(), medico: 'Ana Ruiz', avisos: [],
   valores: [['0.2', 208], ['1.3.1', 3], ['1.3.2', null], ['5.10', null]].map(([codigo, cantidad]) => ({ codigo, cantidad, detalle: null, mesAnterior: 4 })) as Entrega['valores'], ...cambios,
 });
 
