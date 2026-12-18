@@ -32,6 +32,7 @@ if (args.Contains("preparar-bd"))
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSitioWeb();
 app.UseAuthentication();
 app.UseAuthorization();
 
