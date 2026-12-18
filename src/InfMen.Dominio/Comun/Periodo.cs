@@ -15,6 +15,8 @@ public sealed record Periodo
 
     private DateOnly Fin => Hasta ?? DateOnly.MaxValue;
 
+    public bool SeCruzaCon(Periodo otro) => Desde <= otro.Fin && otro.Desde <= Fin;
+
     public bool LlegaAlFinDe(Periodo otro) => Desde <= otro.Fin && Fin >= otro.Fin;
 
     /// <summary>Los dos primeros elementos cuyas fechas se cruzan, si los hay.</summary>
@@ -24,7 +26,7 @@ public sealed record Periodo
         var ordenados = elementos.OrderBy(e => periodoDe(e).Desde).ToList();
         foreach (var (antes, despues) in ordenados.Zip(ordenados.Skip(1)))
         {
-            if (periodoDe(despues).Desde <= periodoDe(antes).Fin) return (antes, despues);
+            if (periodoDe(antes).SeCruzaCon(periodoDe(despues))) return (antes, despues);
         }
 
         return null;

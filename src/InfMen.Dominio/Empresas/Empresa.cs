@@ -103,6 +103,13 @@ public sealed class Empresa
         return true;
     }
 
+    /// <summary>La orden de ese mes. Si hubo cambio de orden, la última.</summary>
+    public OrdenServicio? OrdenDe(Mes mes) => _ordenes.Where(o => o.Periodo.SeCruzaCon(mes.Periodo)).MaxBy(o => o.FechaContratacion);
+
+    /// <summary>Los médicos activos que atendieron a la empresa algún día de ese mes.</summary>
+    public IEnumerable<int> MedicosDe(Mes mes) =>
+        _asignaciones.Where(a => a.Medico.Activo && a.Periodo.SeCruzaCon(mes.Periodo)).Select(a => a.MedicoId).Distinct();
+
     private void Revisar()
     {
         RevisarOrdenes();
