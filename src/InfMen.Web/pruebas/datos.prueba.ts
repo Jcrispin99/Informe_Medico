@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { type Api, ErrorApi } from '../src/api';
 import { leerCatalogo, leerLogo } from '../src/recursos';
 import { ir, useRuta } from '../src/ruta';
-import { mensajeDe, useDatos } from '../src/useDatos';
+import { mensajeDe, useAccion, useDatos } from '../src/useDatos';
 
 /** Una respuesta que llega cuando la prueba quiere. */
 function espera() {
@@ -50,6 +50,32 @@ describe('pedir datos para una pantalla', () => {
 
   test('un error de programación no se disfraza de mensaje', () => {
     expect(() => mensajeDe(new TypeError('x is undefined'))).toThrow(TypeError);
+  });
+});
+
+describe('un cambio pedido con un botón', () => {
+  test('está ocupado solo mientras dura', async () => {
+    const { promesa, llega } = espera();
+    const { result } = renderHook(useAccion);
+    expect(result.current).toMatchObject({ ocupado: false, error: '' });
+    let bien: Promise<boolean> | undefined;
+    act(() => { bien = result.current.hacer(async () => { await promesa; }); });
+    expect(result.current.ocupado).toBe(true);
+    await llega('listo');
+    expect(result.current.ocupado).toBe(false);
+    expect(await bien).toBe(true);
+  });
+
+  test('un error queda a la vista hasta que sale bien o se olvida', async () => {
+    const { result } = renderHook(useAccion);
+    const fallar = () => act(async () => { expect(await result.current.hacer(() => Promise.reject(new ErrorApi(409, 'Repetido')))).toBe(false); });
+    await fallar();
+    expect(result.current).toMatchObject({ ocupado: false, error: 'Repetido' });
+    await act(async () => { await result.current.hacer(async () => {}); });
+    expect(result.current.error).toBe('');
+    await fallar();
+    act(() => result.current.olvidarError());
+    expect(result.current.error).toBe('');
   });
 });
 

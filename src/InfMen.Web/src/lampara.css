@@ -47,7 +47,7 @@ p.atento, span.atento, small.atento { color: var(--ambar-claro); }
   background: radial-gradient(circle at 340px 420px, #1F5C70 0, var(--noche) 520px) no-repeat;
 }
 .cabecera { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
-.cabecera a:not(.marca), .cabecera .enlace { display: inline-flex; align-items: center; min-height: 44px; }
+.cabecera a:not(.marca), .cabecera .enlace { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .marca { margin-right: auto; display: inline-flex; align-items: center; min-height: 44px; font: 800 22px var(--titulos); color: var(--texto); text-decoration: none; }
 .marca:hover { color: var(--ambar-claro); }
 .lugares { display: flex; flex-wrap: wrap; gap: 0 20px; margin-right: auto; }
