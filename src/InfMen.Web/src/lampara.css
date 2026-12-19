@@ -37,8 +37,10 @@ span.atento, small.atento { color: var(--ambar-claro); }
 
 /* --- La pantalla */
 
+/* El pie queda abajo aunque la pantalla sea corta. */
+#raiz { min-height: 100vh; display: flex; flex-direction: column; }
 .pantalla {
-  min-height: 100vh;
+  flex: 1 0 auto;
   padding: 28px clamp(16px, 4vw, 60px) 48px;
   display: flex;
   flex-wrap: wrap;
@@ -63,6 +65,9 @@ span.atento, small.atento { color: var(--ambar-claro); }
 .titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .titulo h1 { flex: 1 1 300px; }
 .logo { height: 56px; max-width: 160px; padding: 6px 10px; border-radius: 12px; background: #FFFFFF; object-fit: contain; }
+
+.pie { padding: 12px clamp(16px, 4vw, 60px); border-top: 1px solid var(--linea); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; color: var(--suave); font-size: 15px; }
+.pie a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* --- El anillo */
 

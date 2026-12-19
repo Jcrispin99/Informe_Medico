@@ -2,6 +2,22 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-19 · Pie de página con derechos y autoría
+
+Lo pidió el dueño del proyecto: «Todos los derechos reservados» y quién lo desarrolló.
+
+| Qué | Por qué |
+|---|---|
+| El pie sale en la entrada y en todas las pantallas, desde un solo lugar, `Pie.tsx` | Para cambiarlo una sola vez |
+| El año es el de la fecha en curso | No hay que tocarlo cada enero |
+| El enlace a ikoodev.com se abre en otra pestaña | Un médico no pierde lo que está llenando |
+
+**Cómo se comprobó**
+
+- 230 pruebas de las pantallas. Las dos nuevas fallaron antes del cambio.
+- Mutaciones en `Pie.tsx` y `App.tsx`: ninguna sobrevive en el pie. Quedan 5 de 81 en líneas de `App.tsx` que no cambiaron.
+- En un navegador, a 390 y 1440 px: queda abajo en las pantallas cortas, al final en las largas, y no tapa nada.
+
 ## 2026-12-19 · Las órdenes van primero, y cada médico puede atender solo algunas
 
 Lo pidió el dueño del proyecto al cargar su primera empresa: la ficha no dejaba crear una orden sin tener antes un médico. Quiere registrar las órdenes, después vincular a los médicos, y poder limitar a cada uno a ciertas órdenes.

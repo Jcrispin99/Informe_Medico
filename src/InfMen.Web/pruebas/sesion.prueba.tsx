@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { App } from '../src/App';
 import { iniciales } from '../src/Fila';
 import { entrarComo, estando, Rechazo, resumen, servidor, sesion } from './servidor';
@@ -96,4 +96,27 @@ test('el médico ve primero lo que falta, con su plazo y lo que le escribieron',
   ]);
   await userEvent.click(screen.getByRole('button', { name: /Minera/ }));
   expect(location.hash).toBe('#/entrega/7');
+});
+
+describe('el pie de página', () => {
+  const pie = () => screen.getByRole('contentinfo');
+
+  test('está en la entrada, con el año en curso y quién lo desarrolló', () => {
+    estando('2027-03-10T15:00:00Z');
+    render(<App />);
+    expect(pie()).toHaveTextContent('© 2027 InfMen. Todos los derechos reservados. Desarrollado por ikoodev.com');
+    const enlace = within(pie()).getByRole('link', { name: 'ikoodev.com' });
+    expect(enlace).toHaveAttribute('href', 'https://ikoodev.com');
+    // Se abre aparte, para que un médico no pierda la pantalla que está llenando.
+    expect(enlace).toHaveAttribute('target', '_blank');
+  });
+
+  test('sigue ahí con la sesión abierta', async () => {
+    entrarComo('Administrador');
+    location.hash = '/clave';
+    servidor({});
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Cambiar mi clave' })).toBeVisible();
+    expect(pie()).toHaveTextContent('Todos los derechos reservados');
+  });
 });

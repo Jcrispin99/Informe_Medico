@@ -6,6 +6,7 @@ import { CambiarClave } from './CambiarClave';
 import { Ingreso } from './Ingreso';
 import { Llenar } from './Llenar';
 import { MisEmpresas } from './MisEmpresas';
+import { Pie } from './Pie';
 import { ReporteDeEmpresa } from './ReporteDeEmpresa';
 import { ReporteSumado } from './ReporteSumado';
 import { useRuta } from './ruta';
@@ -29,8 +30,12 @@ export function App() {
     return { usuario: sesion.usuario, salir, api: crearApi(sesion.token, () => salir('Tu sesión terminó. Vuelve a entrar.')) };
   }, [sesion, cambiar]);
 
-  if (!contexto) return <Ingreso motivo={motivo} alEntrar={cambiar} />;
-  return <ContextoDeSesion value={contexto}><Pantalla rol={contexto.usuario.rol} /></ContextoDeSesion>;
+  return (
+    <>
+      {contexto ? <ContextoDeSesion value={contexto}><Pantalla rol={contexto.usuario.rol} /></ContextoDeSesion> : <Ingreso motivo={motivo} alEntrar={cambiar} />}
+      <Pie />
+    </>
+  );
 }
 
 function Pantalla({ rol }: { rol: Rol }) {
