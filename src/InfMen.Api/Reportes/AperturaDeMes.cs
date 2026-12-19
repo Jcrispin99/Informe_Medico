@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InfMen.Api.Reportes;
 
-/// <summary>Crea el reporte del mes de cada orden de servicio vigente, en las empresas activas. Se puede repetir: solo agrega lo que falta.</summary>
+/// <summary>Crea el reporte del mes de cada orden de servicio vigente que ya tiene titular, en las empresas activas. Se puede repetir: solo agrega lo que falta.</summary>
 public static class AperturaDeMes
 {
     private const int Intentos = 3;
@@ -40,7 +40,12 @@ public static class AperturaDeMes
 
         foreach (var (empresa, orden) in empresas.SelectMany(e => e.OrdenesDe(mes), (e, o) => (e, o)))
         {
-            if (!abiertos.TryGetValue(orden.Id, out var reporte)) db.Add(reporte = new Reporte(empresa, mes, orden, autor));
+            if (!abiertos.TryGetValue(orden.Id, out var reporte))
+            {
+                if (orden.TitularId is not { } titularId) continue;
+                db.Add(reporte = new Reporte(empresa, mes, orden, titularId, autor));
+            }
+
             reporte.Incluir(empresa.MedicosDe(mes, orden));
         }
 

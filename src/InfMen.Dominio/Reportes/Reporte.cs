@@ -30,10 +30,10 @@ public sealed class Reporte
         TitularId = titularId;
     }
 
-    public Reporte(Empresa empresa, Mes mes, OrdenServicio orden, Autor autor) : this(empresa.Id, orden.Id, mes, orden.Numero, orden.TitularId)
+    public Reporte(Empresa empresa, Mes mes, OrdenServicio orden, int titularId, Autor autor) : this(empresa.Id, orden.Id, mes, orden.Numero, titularId)
     {
         Anotar(new Movimiento(Accion.Abierto, autor));
-        Incluir([orden.TitularId]);
+        Incluir([titularId]);
     }
 
     public int Id { get; private set; }

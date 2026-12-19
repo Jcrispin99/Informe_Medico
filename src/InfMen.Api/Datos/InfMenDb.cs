@@ -81,6 +81,12 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
         {
             a.ToTable("Asignaciones");
             a.HasOne(x => x.Medico).WithMany().HasForeignKey(x => x.MedicoId).OnDelete(DeleteBehavior.Restrict);
+            a.HasMany(x => x.Ordenes).WithMany().UsingEntity(
+                "AsignacionOrdenes",
+                o => o.HasOne(typeof(OrdenServicio)).WithMany().HasForeignKey("OrdenId").OnDelete(DeleteBehavior.Restrict),
+                m => m.HasOne(typeof(Asignacion)).WithMany().HasForeignKey("AsignacionId"));
+            // Siempre se cargan: si faltaran, parecería que el médico atiende todas.
+            a.Navigation(x => x.Ordenes).AutoInclude();
         });
 
         modelo.Entity<Reporte>(r =>

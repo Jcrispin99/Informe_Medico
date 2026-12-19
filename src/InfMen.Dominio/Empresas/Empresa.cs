@@ -64,18 +64,19 @@ public sealed class Empresa
         Version++;
     }
 
-    public void Asignar(Usuario? medico, Periodo periodo)
+    /// <param name="ordenes">Las únicas órdenes que atenderá. Vacío si las atiende todas, también las que se agreguen después.</param>
+    public void Asignar(Usuario? medico, Periodo periodo, IReadOnlyCollection<int> ordenes)
     {
         if (medico is not { Rol: Rol.Medico, Activo: true }) throw new ReglaIncumplidaException("Solo se puede asignar a un médico activo.");
-        _asignaciones.Add(new Asignacion(medico, periodo));
+        _asignaciones.Add(new Asignacion(medico, periodo, Elegir(ordenes)));
         Revisar();
     }
 
     /// <returns>Falso si la empresa no tiene esa asignación.</returns>
-    public bool CambiarAsignacion(int id, Periodo periodo)
+    public bool CambiarAsignacion(int id, Periodo periodo, IReadOnlyCollection<int> ordenes)
     {
         if (_asignaciones.Find(a => a.Id == id) is not { } asignacion) return false;
-        asignacion.Cambiar(periodo);
+        asignacion.Cambiar(periodo, Elegir(ordenes));
         Revisar();
         return true;
     }
@@ -88,14 +89,21 @@ public sealed class Empresa
         return true;
     }
 
-    public void AgregarOrden(string? numero, Periodo periodo, int titularId)
+    private List<OrdenServicio> Elegir(IReadOnlyCollection<int> ids)
+    {
+        var elegidas = _ordenes.FindAll(o => ids.Contains(o.Id));
+        return ids.All(id => elegidas.Exists(o => o.Id == id)) ? elegidas : throw new ReglaIncumplidaException("Una de las órdenes elegidas no es de esta empresa.");
+    }
+
+    /// <param name="titularId">Nulo si todavía no se elige: la orden se puede registrar antes que sus médicos.</param>
+    public void AgregarOrden(string? numero, Periodo periodo, int? titularId)
     {
         _ordenes.Add(new OrdenServicio(numero, periodo, titularId));
         Revisar();
     }
 
     /// <returns>Falso si la empresa no tiene esa orden.</returns>
-    public bool CambiarOrden(int id, string? numero, Periodo periodo, int titularId)
+    public bool CambiarOrden(int id, string? numero, Periodo periodo, int? titularId)
     {
         if (_ordenes.Find(o => o.Id == id) is not { } orden) return false;
         orden.Cambiar(numero, periodo, titularId);
@@ -106,9 +114,9 @@ public sealed class Empresa
     /// <summary>Las órdenes vigentes algún día de ese mes. Cada una tiene su propio reporte.</summary>
     public IEnumerable<OrdenServicio> OrdenesDe(Mes mes) => _ordenes.Where(o => o.Periodo.SeCruzaCon(mes.Periodo));
 
-    /// <summary>Los médicos activos que atendieron a la empresa algún día de ese mes en que la orden estaba vigente.</summary>
+    /// <summary>Los médicos activos que atendieron esa orden algún día de ese mes en que estaba vigente.</summary>
     public IEnumerable<int> MedicosDe(Mes mes, OrdenServicio orden) =>
-        _asignaciones.Where(a => a.Medico.Activo && a.Periodo.SeCruzaCon(mes.Periodo) && a.Periodo.SeCruzaCon(orden.Periodo)).Select(a => a.MedicoId).Distinct();
+        _asignaciones.Where(a => a.Medico.Activo && a.Atiende(orden) && a.Periodo.SeCruzaCon(mes.Periodo) && a.Periodo.SeCruzaCon(orden.Periodo)).Select(a => a.MedicoId).Distinct();
 
     private void Revisar()
     {
@@ -132,8 +140,8 @@ public sealed class Empresa
 
     private void RevisarTitulares()
     {
-        var sinTitular = _ordenes.Find(o => !_asignaciones.Exists(a => a.MedicoId == o.TitularId && a.Periodo.LlegaAlFinDe(o.Periodo)));
-        if (sinTitular is not null)
-            throw new ReglaIncumplidaException($"El médico titular de la orden {sinTitular.Numero} debe estar asignado a la empresa hasta que termine la orden.");
+        var desatendida = _ordenes.Find(o => o.TitularId is { } titular && !_asignaciones.Exists(a => a.MedicoId == titular && a.Atiende(o) && a.Periodo.LlegaAlFinDe(o.Periodo)));
+        if (desatendida is not null)
+            throw new ReglaIncumplidaException($"El médico titular de la orden {desatendida.Numero} debe estar asignado a ella hasta que termine.");
     }
 }

@@ -37,23 +37,35 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
         return (empresa, [.. lista]);
     }
 
-    protected async Task<Medico> Contratar(int empresa, DateOnly? desde, DateOnly? hasta = null)
+    /// <param name="ordenes">Los números de las órdenes que atiende. Sin ninguno, todas.</param>
+    protected async Task<Medico> Contratar(int empresa, DateOnly? desde, DateOnly? hasta = null, params string[] ordenes)
     {
         var (id, cliente) = await Api.Entrar(Rol.Medico);
-        await Asignar(empresa, id, desde, hasta);
+        await Asignar(empresa, id, desde, hasta, ordenes);
         return new Medico(id, cliente);
     }
 
-    protected async Task Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null) =>
-        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta))).Leer<EmpresaDetalle>();
+    protected async Task Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null, params string[] ordenes)
+    {
+        var elegidas = (await VerEmpresa(empresa)).Ordenes.Where(o => ordenes.Contains(o.Numero)).Select(o => o.Id).ToList();
+        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta, elegidas))).Leer<EmpresaDetalle>();
+    }
 
-    protected async Task Ordenar(int empresa, string numero, int titular, DateOnly desde, DateOnly? hasta = null) =>
+    protected async Task<EmpresaDetalle> VerEmpresa(int empresa) => await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>();
+
+    protected async Task Ordenar(int empresa, string numero, int? titular, DateOnly desde, DateOnly? hasta = null) =>
         await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos(numero, desde, hasta, titular))).Leer<EmpresaDetalle>();
+
+    protected async Task Nombrar(int empresa, string numero, int? titular)
+    {
+        var orden = (await VerEmpresa(empresa)).Ordenes.Single(o => o.Numero == numero);
+        await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden.Id}", new OrdenDatos(numero, orden.FechaContratacion, orden.FechaFin, titular))).Leer<EmpresaDetalle>();
+    }
 
     /// <summary>Le pone fecha de fin a la orden con la que nace la empresa.</summary>
     protected async Task Terminar(int empresa, int titular, DateOnly hasta)
     {
-        var orden = (await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.Single(o => o.Numero == "OS-1").Id;
+        var orden = (await VerEmpresa(empresa)).Ordenes.Single(o => o.Numero == "OS-1").Id;
         await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden}", new OrdenDatos("OS-1", Inicio, hasta, titular))).Leer<EmpresaDetalle>();
     }
 

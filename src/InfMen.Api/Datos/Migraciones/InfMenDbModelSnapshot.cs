@@ -22,6 +22,21 @@ namespace InfMen.Api.Datos.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AsignacionOrdenes", b =>
+                {
+                    b.Property<int>("AsignacionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrdenId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AsignacionId", "OrdenId");
+
+                    b.HasIndex("OrdenId");
+
+                    b.ToTable("AsignacionOrdenes");
+                });
+
             modelBuilder.Entity("Explicacion", b =>
                 {
                     b.Property<int>("EntregaId")
@@ -245,7 +260,7 @@ namespace InfMen.Api.Datos.Migraciones
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<int>("TitularId")
+                    b.Property<int?>("TitularId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -468,6 +483,21 @@ namespace InfMen.Api.Datos.Migraciones
                     b.ToTable("Usuarios");
                 });
 
+            modelBuilder.Entity("AsignacionOrdenes", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Empresas.Asignacion", null)
+                        .WithMany()
+                        .HasForeignKey("AsignacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InfMen.Dominio.Empresas.OrdenServicio", null)
+                        .WithMany()
+                        .HasForeignKey("OrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Explicacion", b =>
                 {
                     b.HasOne("InfMen.Dominio.Reportes.Entrega", null)
@@ -523,8 +553,7 @@ namespace InfMen.Api.Datos.Migraciones
                     b.HasOne("InfMen.Dominio.Usuarios.Usuario", "Titular")
                         .WithMany()
                         .HasForeignKey("TitularId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Titular");
                 });

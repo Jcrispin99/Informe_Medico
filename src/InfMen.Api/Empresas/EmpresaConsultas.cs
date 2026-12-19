@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using InfMen.Api.Comun;
 using InfMen.Api.Datos;
@@ -13,9 +14,13 @@ public static class EmpresaConsultas
     {
         if (yo.Supervisa()) return empresas;
 
-        var id = yo.Id();
-        return empresas.Where(e => e.Asignaciones.Any(a => a.MedicoId == id && (a.Desde == null || a.Desde <= hoy) && (a.Hasta == null || a.Hasta >= hoy)));
+        var mia = DeHoy(yo.Id(), hoy);
+        return empresas.Where(e => e.Asignaciones.AsQueryable().Any(mia));
     }
+
+    /// <summary>Las asignaciones de un médico que valen hoy.</summary>
+    public static Expression<Func<Asignacion, bool>> DeHoy(int medicoId, DateOnly hoy) =>
+        a => a.MedicoId == medicoId && (a.Desde == null || a.Desde <= hoy) && (a.Hasta == null || a.Hasta >= hoy);
 
     public static Task<List<EmpresaResumen>> ResumirAsync(this IQueryable<Empresa> empresas, DateOnly hoy, CancellationToken cancelacion) =>
         empresas
@@ -25,7 +30,7 @@ public static class EmpresaConsultas
                 e.Ordenes
                     .Where(o => o.FechaContratacion <= hoy && (o.FechaFin == null || o.FechaFin >= hoy))
                     .OrderBy(o => o.Numero)
-                    .Select(o => new OrdenVigenteDto(o.Numero, o.Titular.Nombre))
+                    .Select(o => new OrdenVigenteDto(o.Numero, o.Titular == null ? null : o.Titular.Nombre))
                     .ToList()))
             .ToListAsync(cancelacion);
 
@@ -38,11 +43,11 @@ public static class EmpresaConsultas
                 e.Ordenes
                     .OrderByDescending(o => o.FechaContratacion)
                     .Select(o => new OrdenDto(
-                        o.Id, o.Numero, o.FechaContratacion, o.FechaFin, new MedicoDto(o.TitularId, o.Titular.Nombre, o.Titular.Activo)))
+                        o.Id, o.Numero, o.FechaContratacion, o.FechaFin, o.Titular == null ? null : new MedicoDto(o.Titular.Id, o.Titular.Nombre, o.Titular.Activo)))
                     .ToList(),
                 e.Asignaciones
                     .OrderBy(a => a.Medico.Nombre).ThenBy(a => a.Desde)
-                    .Select(a => new AsignacionDto(a.Id, new MedicoDto(a.MedicoId, a.Medico.Nombre, a.Medico.Activo), a.Desde, a.Hasta))
+                    .Select(a => new AsignacionDto(a.Id, new MedicoDto(a.MedicoId, a.Medico.Nombre, a.Medico.Activo), a.Desde, a.Hasta, a.Ordenes.Select(o => o.Id).ToList()))
                     .ToList()))
             .AsSplitQuery()
             .SingleOrDefaultAsync(cancelacion);

@@ -27,15 +27,16 @@ public static class ReporteConsultas
             .Include(r => r.Entregas).ThenInclude(e => e.Valores)
             .AsSplitQuery();
 
-    /// <summary>El médico ve los reportes en que participa y los de las empresas que tiene asignadas hoy.</summary>
+    /// <summary>El médico ve los reportes en que participa y los de las órdenes que atiende hoy.</summary>
     public static IQueryable<Reporte> ReportesVisiblesPara(this InfMenDb db, ClaimsPrincipal yo, DateOnly hoy)
     {
         if (yo.Supervisa()) return db.Reportes;
 
         var id = yo.Id();
-        var empresas = db.Empresas.VisiblesPara(yo, hoy);
+        var mias = db.Set<Asignacion>().Where(EmpresaConsultas.DeHoy(id, hoy));
         return db.Reportes.Where(r =>
-            r.Entregas.Any(e => e.MedicoId == id && e.Estado != EstadoEntrega.Retirada) || empresas.Any(e => e.Id == r.EmpresaId));
+            r.Entregas.Any(e => e.MedicoId == id && e.Estado != EstadoEntrega.Retirada)
+            || mias.Any(a => a.EmpresaId == r.EmpresaId && (!a.Ordenes.Any() || a.Ordenes.Any(o => o.Id == r.OrdenId))));
     }
 
     public static async Task<Tablero> TableroAsync(this InfMenDb db, Mes mes, CancellationToken cancelacion)
@@ -115,12 +116,14 @@ public static class ReporteConsultas
 
     public static EmpresaBreve Empresa(Reporte reporte) => new(reporte.EmpresaId, reporte.Empresa.RazonSocial);
 
-    /// <summary>Las órdenes que faltan abrir. Si la empresa no tiene órdenes ni reportes ese mes, lo dice.</summary>
+    /// <summary>Las órdenes sin reporte, con lo que les falta. Si la empresa no tiene órdenes ni reportes ese mes, lo dice.</summary>
     private static IEnumerable<EmpresaSinReporte> SinReporte(Empresa empresa, Mes mes, HashSet<int> abiertas)
     {
         var ordenes = empresa.OrdenesDe(mes).ToList();
-        if (ordenes.Count == 0 && abiertas.Count == 0) return [new(empresa.Id, empresa.RazonSocial, null, "No tiene orden de servicio en ese mes.")];
-        return ordenes.Where(o => !abiertas.Contains(o.Id)).OrderBy(o => o.Numero).Select(o => new EmpresaSinReporte(empresa.Id, empresa.RazonSocial, o.Numero, "Falta abrir el mes."));
+        if (ordenes.Count == 0 && abiertas.Count == 0) return [new(empresa.Id, empresa.RazonSocial, null, QueFalta.Orden, "No tiene orden de servicio en ese mes.")];
+        return ordenes.Where(o => !abiertas.Contains(o.Id)).OrderBy(o => o.Numero).Select(o => o.TitularId is null
+            ? new EmpresaSinReporte(empresa.Id, empresa.RazonSocial, o.Numero, QueFalta.Titular, "Falta elegir a su médico titular. Sin él no se abre el mes.")
+            : new EmpresaSinReporte(empresa.Id, empresa.RazonSocial, o.Numero, QueFalta.Abrir, "Falta abrir el mes."));
     }
 
     private static List<Avance> Avances(Reporte reporte, CatalogoVigente catalogo, Func<Entrega, int> llenos) =>

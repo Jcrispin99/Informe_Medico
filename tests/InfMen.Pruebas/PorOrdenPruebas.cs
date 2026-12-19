@@ -5,7 +5,7 @@ using InfMen.Dominio.Reportes;
 
 namespace InfMen.Pruebas;
 
-/// <summary>Cada orden de servicio tiene su reporte del mes. Los médicos son de la empresa, así que llenan en todas sus órdenes.</summary>
+/// <summary>Cada orden de servicio tiene su reporte del mes. Los médicos son de la empresa: llenan en todas sus órdenes, o solo en las que se les elijan.</summary>
 public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
 {
     /// <summary>Los reportes de la empresa en ese mes, por número de orden.</summary>
@@ -70,6 +70,64 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
         Assert.Equal("OS-1", Assert.Single(await AbrirTodas(empresa, Pasado.Anterior)).Key);
     }
 
+    [Fact]
+    public async Task Quien_atiende_solo_algunas_ordenes_llena_solo_en_esas_y_no_recibe_las_que_se_agreguen()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Inicio);
+        var soloUna = await Contratar(empresa, Inicio, null, "OS-2");
+        await Ordenar(empresa, "OS-3", medicos[0].Id, Inicio);
+
+        var reportes = await AbrirTodas(empresa);
+
+        Assert.Equal([medicos[0].Id], MedicosDe(reportes["OS-1"]));
+        Assert.Equal(new[] { medicos[0].Id, soloUna.Id }.Order(), MedicosDe(reportes["OS-2"]));
+        Assert.Equal([medicos[0].Id], MedicosDe(reportes["OS-3"]));
+    }
+
+    [Fact]
+    public async Task Un_medico_no_ve_los_reportes_de_las_ordenes_que_no_atiende()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Inicio);
+        var reportes = await AbrirTodas(empresa);
+        // Llega con el mes ya abierto, así que todavía no tiene entregas: solo cuenta su asignación.
+        var soloUna = await Contratar(empresa, Inicio, null, "OS-2");
+        var deTodas = await Contratar(empresa, Inicio);
+        async Task<HttpStatusCode> Pide(Medico medico, string orden) => (await medico.Cliente.GetAsync($"/api/reportes/{reportes[orden].Id}")).StatusCode;
+
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (await Pide(soloUna, "OS-1"), await Pide(soloUna, "OS-2")));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (await Pide(deTodas, "OS-1"), await Pide(deTodas, "OS-2")));
+    }
+
+    [Fact]
+    public async Task Una_orden_sin_titular_no_abre_su_mes_hasta_que_se_elige()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-2", null, Inicio);
+
+        var tablero = await Abrir();
+        Assert.Equal("OS-1", Assert.Single(tablero.Reportes, r => r.Empresa.Id == empresa).OrdenNumero);
+        Assert.Equal(("OS-2", QueFalta.Titular), tablero.SinReporte.Where(e => e.Id == empresa).Select(e => (e.OrdenNumero, e.Falta)).Single());
+
+        await Nombrar(empresa, "OS-2", medicos[0].Id);
+        Assert.Equal(medicos[0].Id, TitularDe((await AbrirTodas(empresa))["OS-2"]));
+    }
+
+    [Fact]
+    public async Task Quitar_al_titular_de_la_orden_no_cambia_el_mes_ya_abierto()
+    {
+        var (empresa, medicos) = await Preparar();
+        await AbrirPara(empresa);
+        await Nombrar(empresa, "OS-1", null);
+        await Contratar(empresa, Inicio);
+
+        var reporte = (await AbrirTodas(empresa))["OS-1"];
+
+        Assert.Equal(medicos[0].Id, TitularDe(reporte));
+        Assert.Equal(2, reporte.Entregas.Count);
+    }
+
     // --- Lo que se ve de cada orden
 
     [Fact]
@@ -84,7 +142,7 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
         var tablero = await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>();
 
         Assert.Equal(["OS-0", "OS-1"], tablero.Reportes.Where(r => r.Empresa.Id == empresa).Select(r => r.OrdenNumero));
-        Assert.Equal([("OS-2", "Falta abrir el mes."), ("OS-3", "Falta abrir el mes.")], tablero.SinReporte.Where(e => e.Id == empresa).Select(e => (e.OrdenNumero, e.Motivo)));
+        Assert.Equal([("OS-2", QueFalta.Abrir), ("OS-3", QueFalta.Abrir)], tablero.SinReporte.Where(e => e.Id == empresa).Select(e => (e.OrdenNumero, e.Falta)));
     }
 
     [Fact]

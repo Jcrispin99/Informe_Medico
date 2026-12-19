@@ -26,10 +26,10 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
     private async Task<EmpresaDetalle> Crear() => await (await _admin.PostAsJsonAsync("/api/empresas", Datos())).Leer<EmpresaDetalle>();
 
-    private Task<HttpResponseMessage> Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null) =>
-        _admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta));
+    private Task<HttpResponseMessage> Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null, params int[] ordenes) =>
+        _admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta, ordenes));
 
-    private Task<HttpResponseMessage> Ordenar(int empresa, string numero, int titular, DateOnly? desde, DateOnly? hasta = null) =>
+    private Task<HttpResponseMessage> Ordenar(int empresa, string numero, int? titular, DateOnly? desde, DateOnly? hasta = null) =>
         _admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos(numero, desde, hasta, titular));
 
     private static DateOnly Dia(int mes, int dia) => new(2026, mes, dia);
@@ -279,7 +279,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         Assert.Null(asignado.Desde);
         Assert.Null(asignado.Hasta);
-        Assert.Equal(medico, conOrden.Ordenes.Single().Titular.Id);
+        Assert.Equal(medico, conOrden.Ordenes.Single().Titular?.Id);
     }
 
     [Fact]
@@ -389,7 +389,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         var cambiada = await (await _admin.PutAsJsonAsync($"/api/empresas/{empresa.Id}/ordenes/{orden.Id}", new OrdenDatos("OS-1", Dia(1, 1), Dia(12, 31), segundo))).Leer<EmpresaDetalle>();
 
-        Assert.Equal(segundo, cambiada.Ordenes.Single().Titular.Id);
+        Assert.Equal(segundo, cambiada.Ordenes.Single().Titular?.Id);
     }
 
     [Fact]
@@ -407,7 +407,68 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         // Empieza y termina hoy: los dos extremos cuentan.
         await (await Ordenar(empresa.Id, "DE HOY", titular, Hoy, Hoy)).Leer<EmpresaDetalle>();
         await (await Ordenar(empresa.Id, "ABIERTA", titular, ayer)).Leer<EmpresaDetalle>();
-        Assert.Equal([new OrdenVigenteDto("ABIERTA", "Persona de prueba"), new OrdenVigenteDto("DE HOY", "Persona de prueba")], (await Resumen()).OrdenesVigentes);
+        await (await Ordenar(empresa.Id, "SIN TITULAR", null, ayer)).Leer<EmpresaDetalle>();
+        Assert.Equal([new OrdenVigenteDto("ABIERTA", "Persona de prueba"), new OrdenVigenteDto("DE HOY", "Persona de prueba"), new OrdenVigenteDto("SIN TITULAR", null)], (await Resumen()).OrdenesVigentes);
+    }
+
+    [Fact]
+    public async Task Las_ordenes_se_pueden_crear_antes_que_los_medicos_y_el_titular_se_elige_despues()
+    {
+        var empresa = (await Crear()).Id;
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+
+        var orden = (await (await Ordenar(empresa, "OS-1", null, Dia(1, 1))).Leer<EmpresaDetalle>()).Ordenes.Single();
+        Assert.Null(orden.Titular);
+
+        await (await Asignar(empresa, medico, null)).Leer<EmpresaDetalle>();
+        Task<HttpResponseMessage> Nombrar(int? titular) => _admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden.Id}", new OrdenDatos("OS-1", Dia(1, 1), null, titular));
+        Assert.Equal(medico, (await (await Nombrar(medico)).Leer<EmpresaDetalle>()).Ordenes.Single().Titular?.Id);
+        Assert.Null((await (await Nombrar(null)).Leer<EmpresaDetalle>()).Ordenes.Single().Titular);
+    }
+
+    [Fact]
+    public async Task Un_medico_atiende_todas_las_ordenes_o_solo_las_que_se_elijan()
+    {
+        var empresa = (await Crear()).Id;
+        var (todas, algunas) = ((await api.Entrar(Rol.Medico)).Id, (await api.Entrar(Rol.Medico)).Id);
+        foreach (var numero in new[] { "OS-1", "OS-2", "OS-3" }) await (await Ordenar(empresa, numero, null, Dia(1, 1))).Leer<EmpresaDetalle>();
+        var ordenes = (await (await _admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.ToDictionary(o => o.Numero, o => o.Id);
+
+        await (await Asignar(empresa, todas, null)).Leer<EmpresaDetalle>();
+        var creada = await (await Asignar(empresa, algunas, null, null, ordenes["OS-3"], ordenes["OS-1"])).Leer<EmpresaDetalle>();
+        AsignacionDto De(EmpresaDetalle e, int medico) => e.Medicos.Single(m => m.Medico.Id == medico);
+        Assert.Empty(De(creada, todas).Ordenes);
+        Assert.Equal(new[] { ordenes["OS-1"], ordenes["OS-3"] }.Order(), De(creada, algunas).Ordenes.Order());
+
+        Task<HttpResponseMessage> Cambiar(params int[]? elegidas) =>
+            _admin.PutAsJsonAsync($"/api/empresas/{empresa}/medicos/{De(creada, algunas).Id}", new AsignacionDatos(null, null, null, elegidas));
+        Assert.Equal([ordenes["OS-2"]], De(await (await Cambiar(ordenes["OS-2"])).Leer<EmpresaDetalle>(), algunas).Ordenes);
+        Assert.Empty(De(await (await Cambiar(null)).Leer<EmpresaDetalle>(), algunas).Ordenes);
+    }
+
+    [Fact]
+    public async Task Solo_se_eligen_ordenes_de_la_misma_empresa()
+    {
+        var (empresa, otra) = ((await Crear()).Id, (await Crear()).Id);
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+        var ajena = (await (await Ordenar(otra, "OS-1", null, Dia(1, 1))).Leer<EmpresaDetalle>()).Ordenes.Single().Id;
+
+        await Asignar(empresa, medico, null, null, ajena).Rechaza(HttpStatusCode.BadRequest, "no es de esta empresa");
+    }
+
+    [Fact]
+    public async Task El_titular_debe_atender_su_orden()
+    {
+        var empresa = (await Crear()).Id;
+        var medico = (await api.Entrar(Rol.Medico)).Id;
+        await (await Ordenar(empresa, "OS-1", null, Dia(1, 1))).Leer<EmpresaDetalle>();
+        var ordenes = (await (await Ordenar(empresa, "OS-2", null, Dia(1, 1))).Leer<EmpresaDetalle>()).Ordenes.ToDictionary(o => o.Numero, o => o.Id);
+        var asignacion = (await (await Asignar(empresa, medico, null, null, ordenes["OS-1"])).Leer<EmpresaDetalle>()).Medicos.Single().Id;
+        Task<HttpResponseMessage> Nombrar(string numero) => _admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{ordenes[numero]}", new OrdenDatos(numero, Dia(1, 1), null, medico));
+
+        await Nombrar("OS-2").Rechaza(HttpStatusCode.BadRequest, "OS-2");
+        await (await Nombrar("OS-1")).Leer<EmpresaDetalle>();
+        await _admin.PutAsJsonAsync($"/api/empresas/{empresa}/medicos/{asignacion}", new AsignacionDatos(null, null, null, [ordenes["OS-2"]])).Rechaza(HttpStatusCode.BadRequest, "OS-1");
     }
 
     [Theory]

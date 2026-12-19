@@ -24,20 +24,20 @@ public static class EmpresaEndpoints
         cambiar.MapPut("{id:int}/logo", PonerLogoAsync).DisableAntiforgery().WithSummary("Subir o reemplazar el logo (PNG o JPG, hasta 1 MB)");
 
         var medicos = rutas.MapGroup("/api/empresas/{id:int}/medicos").WithTags("Médicos de la empresa").RequireAuthorization(Permisos.Supervisar);
-        medicos.MapPost("", AsignarAsync).WithSummary("Asignar un médico");
+        medicos.MapPost("", AsignarAsync).WithSummary("Asignar un médico a todas las órdenes, o solo a algunas");
         medicos.MapPut("{asignacionId:int}", (int id, int asignacionId, AsignacionDatos datos, InfMenDb db, CancellationToken cancelacion) =>
-                CambiarAsync(db, id, e => e.CambiarAsignacion(asignacionId, datos.Periodo()), cancelacion))
-            .WithSummary("Cambiar las fechas de una asignación");
+                CambiarAsync(db, id, e => e.CambiarAsignacion(asignacionId, datos.Periodo(), datos.SoloOrdenes()), cancelacion))
+            .WithSummary("Cambiar las fechas y las órdenes de una asignación");
         medicos.MapDelete("{asignacionId:int}", (int id, int asignacionId, InfMenDb db, CancellationToken cancelacion) =>
                 CambiarAsync(db, id, e => e.QuitarAsignacion(asignacionId), cancelacion))
             .WithSummary("Quitar una asignación hecha por error");
 
         var ordenes = rutas.MapGroup("/api/empresas/{id:int}/ordenes").WithTags("Órdenes de servicio").RequireAuthorization(Permisos.Supervisar);
         ordenes.MapPost("", (int id, OrdenDatos datos, InfMenDb db, CancellationToken cancelacion) =>
-                CambiarAsync(db, id, e => { e.AgregarOrden(datos.Numero, datos.Periodo(), datos.TitularId ?? 0); return true; }, cancelacion))
-            .WithSummary("Agregar una orden");
+                CambiarAsync(db, id, e => { e.AgregarOrden(datos.Numero, datos.Periodo(), datos.TitularId); return true; }, cancelacion))
+            .WithSummary("Agregar una orden. El titular se puede elegir después");
         ordenes.MapPut("{ordenId:int}", (int id, int ordenId, OrdenDatos datos, InfMenDb db, CancellationToken cancelacion) =>
-                CambiarAsync(db, id, e => e.CambiarOrden(ordenId, datos.Numero, datos.Periodo(), datos.TitularId ?? 0), cancelacion))
+                CambiarAsync(db, id, e => e.CambiarOrden(ordenId, datos.Numero, datos.Periodo(), datos.TitularId), cancelacion))
             .WithSummary("Corregir, cerrar o cambiar de titular una orden");
     }
 
@@ -91,7 +91,7 @@ public static class EmpresaEndpoints
         int id, AsignacionDatos datos, InfMenDb db, CancellationToken cancelacion)
     {
         var medico = await db.Usuarios.SingleOrDefaultAsync(u => u.Id == datos.MedicoId, cancelacion);
-        return await CambiarAsync(db, id, e => { e.Asignar(medico, datos.Periodo()); return true; }, cancelacion);
+        return await CambiarAsync(db, id, e => { e.Asignar(medico, datos.Periodo(), datos.SoloOrdenes()); return true; }, cancelacion);
     }
 
     /// <summary>Carga la empresa completa, aplica el cambio y la devuelve como quedó.</summary>

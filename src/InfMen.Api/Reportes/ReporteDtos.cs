@@ -41,8 +41,11 @@ public sealed record Tablero(string Mes, DateOnly Limite, IReadOnlyList<ReporteR
 /// <summary>Exámenes hechos en todas las empresas. Sin total, nadie llenó ese mes.</summary>
 public sealed record ExamenesDelMes(string Mes, long? Total);
 
-/// <summary>Una orden sin abrir o, sin número, una empresa que no tiene orden ese mes.</summary>
-public sealed record EmpresaSinReporte(int Id, string RazonSocial, string? OrdenNumero, string Motivo);
+/// <summary>Qué le falta a una empresa o a una de sus órdenes para tener el reporte de un mes.</summary>
+public enum QueFalta { Orden, Titular, Abrir }
+
+/// <summary>Una orden sin reporte o, sin número, una empresa que no tiene orden ese mes.</summary>
+public sealed record EmpresaSinReporte(int Id, string RazonSocial, string? OrdenNumero, QueFalta Falta, string Motivo);
 
 public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, string OrdenNumero, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
 
