@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba la API publicada contra un SQL Server real y temporal.
+# Prueba la API publicada contra un PostgreSQL real y temporal, con la base creada igual que en el servidor.
 # Crea su propio contenedor en un puerto libre y lo borra al terminar: no toca otros servidores ni bases.
 #
 # Con --abierta, al final deja la API encendida en http://localhost:5080/scalar para probarla a mano.
@@ -29,16 +29,22 @@ esperar() { # segundos, descripción, comando...
   done
 }
 
-MSSQL_SA_PASSWORD="Aa1$(openssl rand -hex 16)"; export MSSQL_SA_PASSWORD
-docker run -d --name "$contenedor" --platform linux/amd64 --memory 2500m --oom-score-adj 1000 \
-  -e ACCEPT_EULA=Y -e MSSQL_MEMORY_LIMIT_MB=1536 -e MSSQL_SA_PASSWORD \
-  -p 127.0.0.1::1433 mcr.microsoft.com/mssql/server:2022-latest >/dev/null
-puerto_sql=$(docker port "$contenedor" 1433/tcp | head -1 | sed 's/.*://')
+POSTGRES_PASSWORD=$(openssl rand -hex 16); export POSTGRES_PASSWORD
+docker run -d --name "$contenedor" --memory 1g --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_PASSWORD -p 127.0.0.1::5432 postgres:16 >/dev/null
+puerto_pg=$(docker port "$contenedor" 5432/tcp | head -1 | sed 's/.*://')
+clave_bd=$(openssl rand -hex 16)
+esperar 60 "PostgreSQL" docker exec "$contenedor" pg_isready -h 127.0.0.1
+docker exec "$contenedor" psql -qU postgres -v ON_ERROR_STOP=1 -c "create role infmen login password '$clave_bd'" \
+  -c "create database infmen owner infmen encoding 'UTF8' locale_provider icu icu_locale 'es' template template0"
+
+INFMEN_PRUEBAS_POSTGRES="Host=127.0.0.1;Port=$puerto_pg;Username=postgres;Password=$POSTGRES_PASSWORD" \
+  dotnet test tests/InfMen.Pruebas --nologo -v quiet >"$carpeta/pruebas.log" 2>&1 && pasan=si || pasan=no
+[ $pasan = si ] || grep -E "FAIL|error" "$carpeta/pruebas.log" | head -20
+verificar "las pruebas de la API pasan con PostgreSQL" "si" "$pasan"
 
 dotnet publish src/InfMen.Api -c Release -o "$carpeta/api" -v quiet --nologo -p:SinWeb=true
 cd "$carpeta/api"
-sql() { docker exec "$contenedor" bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "select 1"'; }
-esperar 150 "SQL Server" sql
 
 puerto=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 url="http://127.0.0.1:$puerto"
@@ -50,7 +56,7 @@ verificar "sin configurar, dice qué falta" "si" "$(grep -q 'Falta Sesion:Clave'
 Sesion__Clave=$(openssl rand -hex 32); export Sesion__Clave
 salida=$(dotnet InfMen.Api.dll preparar-bd 2>&1 || true)
 verificar "sin conexión, dice qué falta" "si" "$(grep -q 'Falta ConnectionStrings:InfMen' <<<"$salida" && echo si || echo no)"
-export ConnectionStrings__InfMen="Server=127.0.0.1,$puerto_sql;Database=InfMen;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+export ConnectionStrings__InfMen="Host=127.0.0.1;Port=$puerto_pg;Database=infmen;Username=infmen;Password=$clave_bd"
 clave=$(openssl rand -hex 12)
 export AdminInicial__Nombre="Administración" AdminInicial__Correo="admin@infmen.test" AdminInicial__Clave="$clave"
 verificar "prepara la base" "Base de datos lista." "$(dotnet InfMen.Api.dll preparar-bd | tail -1)"
@@ -172,6 +178,14 @@ verificar "con titular abre, solo con quien la atiende" "OS-1 2 OS-2 2 OS-3 1" \
 reporte_3=$(crear reportes/abrir '{"mes":"2026-10"}' | campo 'd["reportes"][2]["id"]')
 ser "$de_beto"
 verificar "y quien no la atiende no ve su reporte" "404" "$(curl "${con_token[@]}" -o /dev/null -w '%{http_code}' "$url/api/reportes/$reporte_3")"
+
+# Con otro idioma en la base, la Ñ iría antes de «Nube» o después de «Zeta», y la Á al final.
+ser "$token"
+for nueva in "20600000021 Zeta" "20600000030 Ñandú" "20600000048 Árbol" "20600000056 Nube"; do
+  crear empresas "{\"ruc\":\"${nueva%% *}\",\"razonSocial\":\"${nueva#* }\"}" >/dev/null
+done
+verificar "los nombres salen en orden alfabético, con tildes y Ñ" "Árbol Compañía Nube Ñandú Zeta" \
+  "$(curl "${con_token[@]}" "$url/api/empresas" | campo '" ".join(e["razonSocial"].split()[0] for e in d)')"
 ser "$de_luis"
 
 kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
@@ -195,4 +209,4 @@ FIN
   wait "$api_pid"
 fi
 
-[ $fallos -eq 0 ] && echo "Todo bien con SQL Server." || { echo "$fallos fallos."; exit 1; }
+[ $fallos -eq 0 ] && echo "Todo bien con PostgreSQL." || { echo "$fallos fallos."; exit 1; }
