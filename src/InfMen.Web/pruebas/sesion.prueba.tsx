@@ -91,8 +91,8 @@ test('el médico ve primero lo que falta, con su plazo y lo que le escribieron',
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Te falta enviar 3 reportes' })).toBeVisible();
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-    'Minera Ejemplo S.A.C.noviembre de 2026, hasta el 5 de diciembre2 de 4', 'Pesqueranoviembre de 2026, venció el 5 de diciembreSin empezar',
-    'Textilesnoviembre de 2026, hasta el 5 de diciembreTe la devolvieronTe escribieron: «Revisa los aptos»', 'Vallenoviembre de 2026Enviada', 'Vallediciembre de 2026Enviada',
+    'Minera Ejemplo S.A.C.Orden OS-15, noviembre de 2026, hasta el 5 de diciembre2 de 4', 'PesqueraOrden OS-15, noviembre de 2026, venció el 5 de diciembreSin empezar',
+    'TextilesOrden OS-15, noviembre de 2026, hasta el 5 de diciembreTe la devolvieronTe escribieron: «Revisa los aptos»', 'ValleOrden OS-15, noviembre de 2026Enviada', 'ValleOrden OS-15, diciembre de 2026Enviada',
   ]);
   await userEvent.click(screen.getByRole('button', { name: /Minera/ }));
   expect(location.hash).toBe('#/entrega/7');

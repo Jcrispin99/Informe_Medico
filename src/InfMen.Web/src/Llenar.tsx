@@ -97,7 +97,7 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
     >
       <div ref={trabajo} className="hoja" onKeyDown={alTeclear} onBlur={() => void cuaderno.guardar()}>
         <div className="contexto">
-          <Logo empresa={entrega.empresa} /><span>{entrega.empresa.razonSocial}, {mesLargo(entrega.mes)}</span>
+          <Logo empresa={entrega.empresa} /><span>{entrega.empresa.razonSocial}, orden {entrega.ordenNumero}, {mesLargo(entrega.mes)}</span>
           <span role="status" className="suave">{guardadoEl && !error && `Guardado a las ${hora(guardadoEl)}`}</span>
         </div>
         <Notas entrega={entrega} />
@@ -119,7 +119,7 @@ function Hoja({ catalogo, cuaderno }: { catalogo: Seccion[]; cuaderno: Cuaderno 
           {!enviada && <button type="button" className="boton principal" disabled={ocupado || falta !== null} onClick={() => void cuaderno.enviar()}>{ocupado ? 'Un momento…' : 'Enviar a revisión'}</button>}
         </div>
         <QueSigue enviada={enviada} falta={falta} ir={ir} />
-        <p><a className="suelto" href={`#/reporte/${entrega.reporteId}`}>Ver el reporte sumado de la empresa</a></p>
+        <p><a className="suelto" href={`#/reporte/${entrega.reporteId}`}>Ver el reporte sumado de la orden</a></p>
       </div>
     </Marco>
   );

@@ -32,7 +32,7 @@ public sealed class OrdenServicio
 
     internal bool VigenteEl(DateOnly dia) => Periodo.SeCruzaCon(new Periodo(dia, dia));
 
-    internal bool TerminoAntesDe(OrdenServicio otra) => FechaFin < otra.FechaContratacion;
+    internal bool TerminoAlEmpezar(OrdenServicio otra) => FechaFin <= otra.FechaContratacion;
 
     internal void Cambiar(string? numero, Periodo periodo, int titularId) =>
         (Numero, FechaContratacion, FechaFin, TitularId) = (NumeroValido(numero), FechaValida(periodo), periodo.Hasta, titularId);

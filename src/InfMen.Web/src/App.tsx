@@ -6,6 +6,7 @@ import { CambiarClave } from './CambiarClave';
 import { Ingreso } from './Ingreso';
 import { Llenar } from './Llenar';
 import { MisEmpresas } from './MisEmpresas';
+import { ReporteDeEmpresa } from './ReporteDeEmpresa';
 import { ReporteSumado } from './ReporteSumado';
 import { useRuta } from './ruta';
 import { ContextoDeSesion, recordar, sesionGuardada } from './sesion';
@@ -33,14 +34,15 @@ export function App() {
 }
 
 function Pantalla({ rol }: { rol: Rol }) {
-  const [nombre, dato = ''] = useRuta();
+  const [nombre, dato = '', detalle = ''] = useRuta();
   if (nombre === 'clave') return <CambiarClave />;
   if (nombre === 'reporte') return <ReporteSumado key={dato} id={dato} />;
   if (nombre === 'entrega' && rol !== 'Supervisor') return <Llenar key={dato} id={dato} />;
   if (rol === 'Medico') return <MisEmpresas />;
   if (nombre === 'empresas') return deEmpresas(dato);
+  if (nombre === 'empresa') return <ReporteDeEmpresa key={dato + detalle} id={dato} mes={detalle} />;
   if (nombre === 'usuarios' && rol === 'Administrador') return <Usuarios />;
-  return <Tablero mes={nombre === 'mes' ? dato : ''} />;
+  return <Tablero mes={nombre === 'mes' ? dato : ''} vista={detalle === 'empresas' ? 'empresa' : 'orden'} />;
 }
 
 function deEmpresas(dato: string) {

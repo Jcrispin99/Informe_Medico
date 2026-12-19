@@ -131,10 +131,10 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
-    public async Task Una_orden_renovada_se_compara_con_la_que_termino_antes_de_que_empezara()
+    public async Task Una_orden_renovada_se_compara_con_la_que_termino_ese_dia()
     {
         var (empresa, medicos) = await Preparar();
-        await Terminar(empresa, medicos[0].Id, Pasado.Primero.AddDays(-1));
+        await Terminar(empresa, medicos[0].Id, Pasado.Primero);
         await Ordenar(empresa, "OS-2", medicos[0].Id, Pasado.Primero);
         await Ordenar(empresa, "OTRA-SEDE", medicos[0].Id, Inicio);
         await AbrirTodas(empresa, Pasado.Anterior);
@@ -143,6 +143,19 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
         await AbrirTodas(empresa);
 
         Assert.Equal(80, Anterior(await MiEntrega(medicos[0], orden: "OS-2")));
+    }
+
+    [Fact]
+    public async Task Una_orden_nueva_no_se_compara_con_una_que_siguio_despues()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Terminar(empresa, medicos[0].Id, Pasado.Primero.AddDays(1));
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Pasado.Primero);
+        await AbrirTodas(empresa, Pasado.Anterior);
+        await EntregarDe("OS-1", medicos[0], Pasado.Anterior, ("0.2", 80));
+        await AbrirTodas(empresa);
+
+        Assert.Null(Anterior(await MiEntrega(medicos[0], orden: "OS-2")));
     }
 
     [Fact]

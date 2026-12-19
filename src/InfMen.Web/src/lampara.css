@@ -52,6 +52,7 @@ span.atento, small.atento { color: var(--ambar-claro); }
 .marca:hover { color: var(--ambar-claro); }
 .lugares { display: flex; flex-wrap: wrap; gap: 0 20px; margin-right: auto; }
 .lugares [aria-current] { color: var(--texto); font-weight: 700; text-decoration-color: var(--ambar); text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.vistas a { display: inline-flex; align-items: center; min-height: 44px; }
 .cabecera:has(.lugares) .marca { margin-right: 12px; }
 .lado { flex: 1 1 480px; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: 28px; }
 .lado:empty { display: none; }

@@ -88,8 +88,8 @@ empresa=$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["id"]')
 verificar "seis usuarios a la vez con el mismo correo: entra uno" "1x201 5x409" \
   "$(a_la_vez usuarios '{"nombre":"Luis {}","correo":"luis@infmen.test","rol":"Supervisor","clave":"clave-inicial-larga"}')"
 crear "empresas/$empresa/medicos" "{\"medicoId\":$medico,\"desde\":\"2026-01-01\"}" >/dev/null
-resultado=$(a_la_vez "empresas/$empresa/ordenes" "{\"numero\":\"OS-{}\",\"fechaContratacion\":\"2026-01-01\",\"titularId\":$medico}")
-verificar "seis órdenes a la vez en las mismas fechas: entra una y ninguna da error interno" "si" \
+resultado=$(a_la_vez "empresas/$empresa/ordenes" "{\"numero\":\"OS-1\",\"fechaContratacion\":\"2026-01-01\",\"titularId\":$medico}")
+verificar "seis órdenes a la vez con el mismo número: entra una y ninguna da error interno" "si" \
   "$([[ "$resultado" == 1x200* && "$resultado" != *x5* ]] && echo si || echo "$resultado")"
 verificar "queda una orden, con su titular y con tildes" "1 Ana Ruiz Compañía Ñandú" \
   "$(curl "${con_token[@]}" "$url/api/empresas/$empresa" | campo '" ".join([str(len(d["ordenes"])), d["ordenes"][0]["titular"]["nombre"], d["razonSocial"][:-2]])')"
@@ -97,7 +97,7 @@ printf '\x89PNG\r\n\x1a\nprueba' >"$carpeta/logo.png"
 verificar "sube el logo" 204 "$(codigo -X PUT -H "Authorization: Bearer $token" -F "archivo=@$carpeta/logo.png" "$url/api/empresas/$empresa/logo")"
 verificar "devuelve el mismo logo" "si" "$(curl "${con_token[@]}" "$url/api/empresas/$empresa/logo" | cmp -s - "$carpeta/logo.png" && echo si || echo no)"
 verificar "la lista trae la orden vigente y el logo" "Ana Ruiz True" \
-  "$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["ordenVigente"]["titular"]+" "+str(d[0]["tieneLogo"])')"
+  "$(curl "${con_token[@]}" "$url/api/empresas" | campo 'd[0]["ordenesVigentes"][0]["titular"]+" "+str(d[0]["tieneLogo"])')"
 
 # El reporte de octubre, de principio a fin: lo abre Luis y lo llenan Ana, la titular, y Beto.
 beto=$(crear usuarios '{"nombre":"Beto Núñez","correo":"beto@infmen.test","rol":"Medico","clave":"clave-inicial-larga"}' | campo 'd["id"]')
@@ -141,6 +141,20 @@ guardar "$de_beto" "$entrega_beto" 12 >/dev/null
 ser "$de_luis"
 verificar "el historial guarda el orden, el motivo y el cambio" "Abierto Enviada Enviada Cerrado Reabierto Devuelta ValorCambiado | Faltó un caso | Beto Núñez 15 12" \
   "$(curl "${con_token[@]}" "$url/api/reportes/$reporte/historial" | campo '" ".join(m["accion"] for m in d)+" | "+d[4]["motivo"]+" | "+" ".join([d[6]["quien"], d[6]["antes"], d[6]["despues"]])')"
+
+# Otra orden de la misma empresa, con el mes ya abierto: tiene su reporte, y la empresa es la suma de los dos.
+ser "$token"
+crear "empresas/$empresa/ordenes" "{\"numero\":\"OS-2\",\"fechaContratacion\":\"2026-10-20\",\"titularId\":$beto}" >/dev/null
+ser "$de_luis"
+verificar "seis aperturas a la vez agregan la orden nueva" "6x200" "$(a_la_vez reportes/abrir '{"mes":"2026-10"}')"
+verificar "y cada orden queda con un reporte y sus dos médicos" "OS-1 2 OS-2 2" \
+  "$(curl "${con_token[@]}" "$url/api/reportes?mes=2026-10" | campo '" ".join(r["ordenNumero"]+" "+str(len(r["entregas"])) for r in d["reportes"])')"
+ser "$de_beto"
+entrega_nueva=$(curl "${con_token[@]}" "$url/api/entregas?mes=2026-10" | campo '[e["id"] for e in d if e["ordenNumero"] == "OS-2"][0]')
+curl "${con_token[@]}" -X PUT -o /dev/null -d '{"valores":[{"codigo":"1.1.1","cantidad":5},{"codigo":"0.2","cantidad":50}]}' "$url/api/entregas/$entrega_nueva/valores"
+ser "$de_luis"
+verificar "la empresa suma sus dos órdenes" "OS-1 OS-2 27 250" \
+  "$(curl "${con_token[@]}" "$url/api/reportes/empresa/$empresa?mes=2026-10" | campo '(lambda i: " ".join([o["numero"] for o in d["ordenes"]]+[str(i["1.1.1"]["total"]), str(i["0.2"]["total"])]))({x["codigo"]: x for x in d["indicadores"]})')"
 
 kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
 if [ "${1:-}" = "--abierta" ]; then url=http://localhost:5080; encender Development "$url"; else encender Production "$url"; fi

@@ -43,7 +43,7 @@ public static class ReporteConsultas
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
         var delMes = db.Reportes.AsNoTracking().Where(r => r.Mes == mes);
         var reportes = await delMes.Include(r => r.Empresa).Include(r => r.Entregas).ThenInclude(e => e.Medico)
-            .OrderBy(r => r.Empresa.RazonSocial).ThenBy(r => r.EmpresaId).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
+            .OrderBy(r => r.Empresa.RazonSocial).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
         var llenos = await delMes.SelectMany(r => r.Entregas).Select(e => new { e.Id, Llenos = e.Valores.Count }).ToDictionaryAsync(e => e.Id, e => e.Llenos, cancelacion);
         var empresas = await db.Empresas.AsNoTracking().Include(e => e.Ordenes).Where(e => e.Activa).OrderBy(e => e.RazonSocial).ToListAsync(cancelacion);
 

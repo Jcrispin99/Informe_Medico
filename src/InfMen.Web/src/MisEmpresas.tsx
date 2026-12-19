@@ -49,7 +49,7 @@ export function MisEmpresas() {
         {entregas.map((e) => (
           <li key={e.id}>
             <Fila {...estado(e)} nombre={e.empresa.razonSocial} alElegir={() => ir('entrega', e.id)}>
-              {mesLargo(e.mes)}{porEnviar(e) && <>, {vencio(e.limite) ? <span className="atento">venció el {dia(e.limite)}</span> : `hasta el ${dia(e.limite)}`}</>}
+              Orden {e.ordenNumero}, {mesLargo(e.mes)}{porEnviar(e) && <>, {vencio(e.limite) ? <span className="atento">venció el {dia(e.limite)}</span> : `hasta el ${dia(e.limite)}`}</>}
             </Fila>
             {e.observacion && <p className="nota">Te escribieron: «{e.observacion}»</p>}
           </li>

@@ -70,12 +70,12 @@ public sealed class Reporte
 
     /// <summary>
     /// Con cuál de los reportes del mes anterior se compara este: el de su misma orden. Si la orden es nueva,
-    /// el de la única que había terminado antes, porque la renueva. Si terminaron varias, con ninguno.
+    /// el de la única que había terminado cuando esta empezó, porque la renueva. Si terminaron varias, con ninguno.
     /// </summary>
     public Reporte? Anterior(IReadOnlyCollection<Reporte> delMesAnterior)
     {
         if (delMesAnterior.FirstOrDefault(r => r.OrdenId == OrdenId) is { } mismaOrden) return mismaOrden;
-        var terminadas = delMesAnterior.Where(r => r.Orden.TerminoAntesDe(Orden)).ToList();
+        var terminadas = delMesAnterior.Where(r => r.Orden.TerminoAlEmpezar(Orden)).ToList();
         return terminadas.Count == 1 ? terminadas[0] : null;
     }
 

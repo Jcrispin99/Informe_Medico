@@ -3,7 +3,7 @@ import { centro, tramo } from './trazos';
 
 export type Tono = 'ambar' | 'hielo' | 'espera' | 'apagado';
 export interface Tramo {
-  id: number; tono: Tono; esta?: boolean; elegir?: () => void;
+  id: number | string; tono: Tono; esta?: boolean; elegir?: () => void;
   /** Cuánto está lleno, de 0 a 1. */
   parte?: number;
   /** Un trazo en una caja de 24, o unas letras. */

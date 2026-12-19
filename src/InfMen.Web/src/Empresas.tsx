@@ -8,9 +8,9 @@ import { useSesion } from './sesion';
 import type { Empresa, EmpresaResumen } from './tipos';
 import { useDatos } from './useDatos';
 
-function estado({ activa, ordenVigente }: EmpresaResumen): { tono: Tono; texto: string } {
+function estado({ activa, ordenesVigentes }: EmpresaResumen): { tono: Tono; texto: string } {
   if (!activa) return { tono: 'apagado', texto: 'Desactivada' };
-  return ordenVigente ? { tono: 'hielo', texto: 'Lista' } : { tono: 'ambar', texto: 'Sin orden vigente' };
+  return ordenesVigentes.length ? { tono: 'hielo', texto: 'Lista' } : { tono: 'ambar', texto: 'Sin orden vigente' };
 }
 
 function titular(empresas: number, sinOrden: number) {
@@ -26,7 +26,7 @@ export function Empresas() {
   if (!empresas) return <Esperando error={error} recargar={recargar} />;
 
   const activas = empresas.filter((e) => e.activa);
-  const listas = activas.filter((e) => e.ordenVigente).length;
+  const listas = activas.filter((e) => e.ordenesVigentes.length).length;
   return (
     <Marco izquierda={(
       <Anillo tramos={empresas.map((e) => ({ id: e.id, tono: estado(e).tono, letras: iniciales(e.razonSocial), elegir: () => ir('empresas', e.id) }))}>
@@ -40,7 +40,7 @@ export function Empresas() {
         {empresas.map((e) => (
           <li key={e.id}>
             <Fila {...estado(e)} nombre={e.razonSocial} alElegir={() => ir('empresas', e.id)}>
-              RUC {e.ruc}{e.ordenVigente && `, orden ${e.ordenVigente.numero}, titular ${e.ordenVigente.titular}`}
+              RUC {e.ruc}{e.ordenesVigentes.map((o) => `, orden ${o.numero}, titular ${o.titular}`)}
             </Fila>
           </li>
         ))}

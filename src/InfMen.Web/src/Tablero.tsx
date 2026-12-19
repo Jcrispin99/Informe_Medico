@@ -5,69 +5,103 @@ import { mesActual, mesLargo, moverMes, nombreDeMes } from './fechas';
 import { Fila, iniciales } from './Fila';
 import { Logo } from './Logo';
 import { Esperando, Marco } from './Marco';
+import { OrdenesDelMes, type OrdenPorVer } from './OrdenesDelMes';
 import { Revision } from './Revision';
 import { useSesion } from './sesion';
 import type { EmpresaBreve, ExamenesDelMes, Reporte, ReporteResumen, Tablero as DatosDelMes } from './tipos';
 import { mensajeDe, useDatos } from './useDatos';
 
-/** Una empresa en el tablero, tenga reporte o no. */
-interface Renglon { empresa: EmpresaBreve; tono: Tono; texto: string; reporte?: ReporteResumen; motivo?: string }
+/** Una orden o, en la otra vista, una empresa con todas las suyas. Sin órdenes, la empresa no tiene ninguna ese mes. */
+interface Renglon { id: string; empresa: EmpresaBreve; tono: Tono; texto: string; ordenes: OrdenPorVer[]; motivo?: string }
+export type Vista = 'orden' | 'empresa';
 
-function conReporte(reporte: ReporteResumen): Renglon {
-  const { empresa, estado, entregas } = reporte;
-  if (estado === 'Cerrado') return { empresa, reporte, tono: 'hielo', texto: 'Cerrada' };
-  if (estado === 'EnRevision') return { empresa, reporte, tono: 'ambar', texto: 'Por revisar' };
+function comoVa({ estado, entregas }: ReporteResumen): { tono: Tono; texto: string } {
+  if (estado === 'Cerrado') return { tono: 'hielo', texto: 'Cerrada' };
+  if (estado === 'EnRevision') return { tono: 'ambar', texto: 'Por revisar' };
   const esperan = entregas.filter((e) => e.estado === 'Borrador' || e.estado === 'Devuelta').length;
-  return { empresa, reporte, tono: 'espera', texto: esperan === 1 ? 'Espera a un médico' : `Espera a ${esperan} médicos` };
+  return { tono: 'espera', texto: esperan === 1 ? 'Espera a un médico' : `Espera a ${esperan} médicos` };
 }
 
-const renglones = ({ reportes, sinReporte }: DatosDelMes): Renglon[] => [
-  ...reportes.map(conReporte),
-  ...sinReporte.map((s): Renglon => ({ empresa: s, tono: 'apagado', texto: s.tieneOrden ? 'Falta abrir' : 'Sin orden', motivo: s.motivo })),
-];
+function porOrden({ reportes, sinReporte }: DatosDelMes): Renglon[] {
+  return [
+    ...reportes.map((r): Renglon => { const va = comoVa(r); return { id: `reporte-${r.id}`, empresa: r.empresa, ...va, ordenes: [{ numero: r.ordenNumero, texto: va.texto, reporteId: r.id }] }; }),
+    ...sinReporte.map(({ id, razonSocial, ordenNumero, motivo }): Renglon => {
+      const texto = ordenNumero === null ? 'Sin orden' : 'Falta abrir';
+      return { id: `${id}-${ordenNumero}`, empresa: { id, razonSocial }, tono: 'apagado', texto, motivo, ordenes: ordenNumero === null ? [] : [{ numero: ordenNumero, texto }] };
+    }),
+  ];
+}
 
-function titular(empresas: number, porRevisar: number) {
-  if (!empresas) return 'Todavía no hay empresas';
+/** Cómo va una empresa con varias órdenes: primero, si alguna espera a quien supervisa. */
+function resumir(suyas: Renglon[]): { tono: Tono; texto: string } {
+  const con = (tono: Tono) => suyas.filter((r) => r.tono === tono).length;
+  const porRevisar = con('ambar');
+  if (porRevisar) return { tono: 'ambar', texto: porRevisar === 1 ? '1 orden por revisar' : `${porRevisar} órdenes por revisar` };
+  if (con('hielo') === suyas.length) return { tono: 'hielo', texto: 'Cerrada' };
+  return { tono: 'espera', texto: `${con('hielo')} de ${suyas.length} cerradas` };
+}
+
+/** Con una sola orden, la empresa va como va su orden. */
+const porEmpresa = (renglones: Renglon[]): Renglon[] =>
+  renglones.filter((r, i) => renglones.findIndex((otro) => otro.empresa.id === r.empresa.id) === i).map((primera) => {
+    const suyas = renglones.filter((r) => r.empresa.id === primera.empresa.id);
+    return { ...primera, id: `empresa-${primera.empresa.id}`, ordenes: suyas.flatMap((r) => r.ordenes), ...(suyas.length > 1 && resumir(suyas)) };
+  });
+
+const CUANTAS: Record<Vista, [una: string, varias: string]> = { orden: ['1 orden espera', 'órdenes esperan'], empresa: ['1 empresa espera', 'empresas esperan'] };
+function titular(renglones: number, porRevisar: number, vista: Vista) {
+  if (!renglones) return 'Todavía no hay empresas';
   if (!porRevisar) return 'No queda nada por revisar';
-  return porRevisar === 1 ? '1 empresa espera tu revisión' : `${porRevisar} empresas esperan tu revisión`;
+  const [una, varias] = CUANTAS[vista];
+  return `${porRevisar === 1 ? una : `${porRevisar} ${varias}`} tu revisión`;
 }
 
-/** El inicio de supervisión y administración: cómo va cada empresa en un mes. */
-export function Tablero({ mes }: { mes: string }) {
+/** Las direcciones del tablero: el mes y cómo verlo. */
+const direccion = (mes: string, vista: Vista) => `#/mes/${mes}${vista === 'empresa' ? '/empresas' : ''}`;
+const queOrdenes = (ordenes: OrdenPorVer[]) => (ordenes.length > 1 ? `${ordenes.length} órdenes` : ordenes[0] && `Orden ${ordenes[0].numero}`);
+
+/** El inicio de supervisión y administración: cómo va un mes, orden por orden o empresa por empresa. */
+export function Tablero({ mes, vista }: { mes: string; vista: Vista }) {
   const { api } = useSesion();
   const { datos, error, poner, recargar } = useDatos(() => api.leer<DatosDelMes>(mes ? `reportes?mes=${mes}` : 'reportes'), [api, mes]);
-  const [elegida, setElegida] = useState<number | null>(null);
+  const [elegida, setElegida] = useState<string | null>(null);
   const [falloAlAbrir, setFalloAlAbrir] = useState('');
   if (!datos) return <Esperando error={error} recargar={recargar} />;
 
-  const lista = renglones(datos);
-  const cerradas = datos.reportes.filter((r) => r.estado === 'Cerrado').length;
-  const porAbrir = datos.sinReporte.filter((s) => s.tieneOrden).length;
-  const alternar = (id: number) => setElegida((actual) => (actual === id ? null : id));
+  const ordenes = porOrden(datos);
+  const lista = vista === 'orden' ? ordenes : porEmpresa(ordenes);
+  const con = (tono: Tono) => lista.filter((r) => r.tono === tono).length;
+  const faltaAbrir = datos.sinReporte.some((s) => s.ordenNumero !== null);
+  const alternar = (id: string) => setElegida((actual) => (actual === id ? null : id));
   const abrir = () => api.mandar<DatosDelMes>('POST', 'reportes/abrir', { mes: datos.mes }).then(poner, (e: unknown) => setFalloAlAbrir(mensajeDe(e)));
 
   return (
     <Marco izquierda={(
       <>
-        <CambiarMes mes={datos.mes} />
-        <Anillo tramos={lista.map((r) => ({ id: r.empresa.id, tono: r.tono, letras: iniciales(r.empresa.razonSocial), esta: r.empresa.id === elegida, elegir: () => alternar(r.empresa.id) }))}>
-          <span className="numero">{cerradas}<span className="de">/{datos.reportes.length + porAbrir}</span></span><span>cerradas en {nombreDeMes(datos.mes)}</span>
+        <CambiarMes mes={datos.mes} vista={vista} />
+        <Anillo tramos={lista.map((r) => ({ id: r.id, tono: r.tono, letras: iniciales(r.empresa.razonSocial), esta: r.id === elegida, elegir: () => alternar(r.id) }))}>
+          <span className="numero">{con('hielo')}<span className="de">/{lista.filter((r) => r.ordenes.length).length}</span></span><span>cerradas en {nombreDeMes(datos.mes)}</span>
         </Anillo>
         <ExamenesHasta mes={datos.mes} />
       </>
     )}
     >
-      <h1>{titular(lista.length, datos.reportes.filter((r) => r.estado === 'EnRevision').length)}</h1>
+      <CambiarVista mes={datos.mes} vista={vista} />
+      <h1>{titular(lista.length, con('ambar'), vista)}</h1>
       {lista.length === 0 && <p>Cada empresa con su orden de servicio aparecerá aquí en cuanto se cargue.</p>}
       {lista.length === 0 && <div className="botones"><a className="boton principal" href="#/empresas/nueva">Agregar la primera empresa</a></div>}
-      {porAbrir > 0 && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
+      {faltaAbrir && <div className="botones"><button type="button" className="boton principal" onClick={() => void abrir()}>Abrir {nombreDeMes(datos.mes)}</button></div>}
       {falloAlAbrir && <p role="alert" className="error">{falloAlAbrir}</p>}
       <ul className="lista">
-        {lista.map(({ empresa, tono, texto, reporte, motivo }) => (
-          <li key={empresa.id} className={empresa.id === elegida ? 'abierta' : undefined}>
-            <Fila tono={tono} nombre={empresa.razonSocial} texto={texto} abierta={empresa.id === elegida} alElegir={() => alternar(empresa.id)} />
-            {empresa.id === elegida && (
-              <div className="dentro"><Logo empresa={empresa} />{reporte ? <Detalle id={reporte.id} alCambiar={recargar} /> : <p className="suave">{motivo}</p>}<a className="suelto" href={`#/empresas/${empresa.id}`}>Ver la ficha de la empresa</a></div>
+        {lista.map((r) => (
+          <li key={r.id} className={r.id === elegida ? 'abierta' : undefined}>
+            <Fila tono={r.tono} nombre={r.empresa.razonSocial} texto={r.texto} abierta={r.id === elegida} alElegir={() => alternar(r.id)}>{queOrdenes(r.ordenes)}</Fila>
+            {r.id === elegida && (
+              <div className="dentro">
+                <Logo empresa={r.empresa} />
+                {vista === 'orden' ? <DeOrden {...r} alCambiar={recargar} /> : <DeEmpresa {...r} mes={datos.mes} />}
+                <a className="suelto" href={`#/empresas/${r.empresa.id}`}>Ver la ficha de la empresa</a>
+              </div>
             )}
           </li>
         ))}
@@ -76,8 +110,29 @@ export function Tablero({ mes }: { mes: string }) {
   );
 }
 
-function CambiarMes({ mes }: { mes: string }) {
-  const enlace = (destino: string, flecha: string) => <a href={`#/mes/${destino}`} aria-label={`Ver ${nombreDeMes(destino)}`}>{flecha}</a>;
+/** Lo que se abre al elegir una orden: sus médicos y lo que se puede decidir. */
+function DeOrden({ ordenes: [orden], motivo, alCambiar }: Renglon & { alCambiar: () => void }) {
+  return orden?.reporteId ? <Detalle id={orden.reporteId} alCambiar={alCambiar} /> : <p className="suave">{motivo}</p>;
+}
+
+/** Lo que se abre al elegir una empresa: sus órdenes, y la suma si alguna ya tiene reporte. */
+function DeEmpresa({ empresa, ordenes, motivo, mes }: Renglon & { mes: string }) {
+  if (!ordenes.length) return <p className="suave">{motivo}</p>;
+  return (
+    <>
+      <OrdenesDelMes ordenes={ordenes} />
+      {ordenes.some((o) => o.reporteId) && <a className="suelto" href={`#/empresa/${empresa.id}/${mes}`}>Ver la suma de la empresa</a>}
+    </>
+  );
+}
+
+function CambiarVista({ mes, vista }: { mes: string; vista: Vista }) {
+  const enlace = (a: Vista, texto: string) => <a href={direccion(mes, a)} aria-current={a === vista ? 'page' : undefined}>{texto}</a>;
+  return <nav aria-label="Cómo verlo" className="lugares vistas">{enlace('orden', 'Por orden')}{enlace('empresa', 'Por empresa')}</nav>;
+}
+
+function CambiarMes({ mes, vista }: { mes: string; vista: Vista }) {
+  const enlace = (destino: string, flecha: string) => <a href={direccion(destino, vista)} aria-label={`Ver ${nombreDeMes(destino)}`}>{flecha}</a>;
   return (
     <div className="cambiar-mes">
       {enlace(moverMes(mes, -1), '‹')}<strong>{mesLargo(mes)}</strong>{mes < mesActual() && enlace(moverMes(mes, 1), '›')}

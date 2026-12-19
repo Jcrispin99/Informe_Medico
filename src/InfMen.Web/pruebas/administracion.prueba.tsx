@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '../src/App';
 import type { Empresa, Rol } from '../src/tipos';
-import { CATALOGO, cuenta, empresa, enLista, entrarComo, estando, Rechazo, reporte, servidor, tablero } from './servidor';
+import { CATALOGO, cuenta, empresa, enLista, entrarComo, estando, Rechazo, reporte, servidor, suma, tablero } from './servidor';
 
 const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
 const pulsar = async (nombre: string | RegExp) => userEvent.click(await screen.findByRole('button', { name: nombre }));
@@ -33,14 +33,14 @@ describe('moverse por la administración', () => {
     expect(within(lugares).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Mes', '#/', null], ['Empresas', '#/empresas', 'page'], ['Usuarios', '#/usuarios', null]]);
   });
 
-  test.each([['/', 'Mes'], ['/mes/2026-10', 'Mes'], ['/reporte/3', 'Mes'], ['/usuarios', 'Usuarios']])('en %s está marcado el lugar %s', async (hash, lugar) => {
-    await abrir(hash, { 'GET reportes': tablero(), 'GET reportes?mes=2026-10': tablero(), 'GET reportes/examenes?hasta=2026-11': [], 'GET reportes/3': reporte(), 'GET catalogo': CATALOGO, 'GET usuarios': CUENTAS });
+  test.each([['/', 'Mes'], ['/mes/2026-10', 'Mes'], ['/reporte/3', 'Mes'], ['/empresa/1/2026-11', 'Mes'], ['/usuarios', 'Usuarios']])('en %s está marcado el lugar %s', async (hash, lugar) => {
+    await abrir(hash, { 'GET reportes': tablero(), 'GET reportes?mes=2026-10': tablero(), 'GET reportes/examenes?hasta=2026-11': [], 'GET reportes/3': reporte(), 'GET reportes/empresa/1?mes=2026-11': suma(), 'GET catalogo': CATALOGO, 'GET usuarios': CUENTAS });
     expect(within(screen.getByRole('navigation', { name: 'Lugares' })).getAllByRole('link', { current: 'page' }).map((a) => a.textContent)).toEqual([lugar]);
   });
 
   test('supervisión carga empresas, pero no usuarios, aunque escriba la dirección', async () => {
     await abrir('/usuarios', { 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] }, 'Supervisor');
-    expect(screen.getByRole('heading', { name: '1 empresa espera tu revisión' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 orden espera tu revisión' })).toBeVisible();
     expect(within(screen.getByRole('navigation', { name: 'Lugares' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Mes', 'Empresas']);
     expect(screen.getByText('Ana Ruiz, supervisión')).toBeVisible();
   });
@@ -56,7 +56,7 @@ describe('moverse por la administración', () => {
   });
 
   test.each<Rol>(['Administrador', 'Supervisor'])('desde el mes, %s llega a la ficha de una empresa sin orden', async (rol) => {
-    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', tieneOrden: false, motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
+    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
     await pulsar(/Servicios Lima/);
     expect(screen.getByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
   });
@@ -69,7 +69,7 @@ describe('moverse por la administración', () => {
 
 describe('las empresas', () => {
   test('la lista dice a cuáles les falta la orden y abre la ficha', async () => {
-    await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenVigente: null }), enLista({ id: 3, razonSocial: 'Textiles', activa: false, ordenVigente: null })], 'GET empresas/2': empresa({ id: 2, razonSocial: 'Pesquera' }), 'GET medicos': MEDICOS });
+    await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenesVigentes: [] }), enLista({ id: 3, razonSocial: 'Textiles', activa: false, ordenesVigentes: [] })], 'GET empresas/2': empresa({ id: 2, razonSocial: 'Pesquera' }), 'GET medicos': MEDICOS });
     expect(screen.getByRole('heading', { name: '1 empresa no tiene orden vigente' })).toBeVisible();
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.RUC 20123456786, orden OS-15, titular Ana RuizLista', 'PesqueraRUC 20123456786Sin orden vigente', 'TextilesRUC 20123456786Desactivada']);
     expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/2');
@@ -77,9 +77,14 @@ describe('las empresas', () => {
     expect(await screen.findByText(/^Pesquera, RUC/)).toBeVisible();
   });
 
-  test.each([[[], 'Todavía no hay empresas'], [[enLista()], 'Todas las empresas tienen su orden vigente'], [[enLista({ ordenVigente: null }), enLista({ id: 2, ordenVigente: null })], '2 empresas no tienen orden vigente']])('el título resume la lista', async (lista, titulo) => {
+  test.each([[[], 'Todavía no hay empresas'], [[enLista()], 'Todas las empresas tienen su orden vigente'], [[enLista({ ordenesVigentes: [] }), enLista({ id: 2, ordenesVigentes: [] })], '2 empresas no tienen orden vigente']])('el título resume la lista', async (lista, titulo) => {
     await abrir('/empresas', { 'GET empresas': lista });
     expect(screen.getByRole('heading', { name: titulo })).toBeVisible();
+  });
+
+  test('la lista nombra todas las órdenes vigentes de una empresa', async () => {
+    await abrir('/empresas', { 'GET empresas': [enLista({ ordenesVigentes: [{ numero: 'OS-15', titular: 'Ana Ruiz' }, { numero: 'OS-16', titular: 'Luis Soto' }] })] });
+    expect(filas()).toEqual(['Minera Ejemplo S.A.C.RUC 20123456786, orden OS-15, titular Ana Ruiz, orden OS-16, titular Luis SotoLista']);
   });
 
   test('agregar una empresa lleva a su ficha, en lo primero que le falta', async () => {
