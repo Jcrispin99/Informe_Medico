@@ -15,7 +15,12 @@ export interface Api {
 const FALLO = 'Algo falló en el sistema. Inténtalo de nuevo.';
 /** En estos, la API explica el motivo en `title`. */
 const CON_MOTIVO = [400, 401, 409];
-const MENSAJES: Record<number, string> = { 403: 'No tienes permiso para hacer esto.', 404: 'No se encontró. Puede que ya no tengas acceso.' };
+const MENSAJES: Record<number, string> = {
+  403: 'No tienes permiso para hacer esto.',
+  404: 'No se encontró. Puede que ya no tengas acceso.',
+  // No lo responde la API sino nginx, que limita los intentos de entrar. Ver herramientas/preparar-vps.sh.
+  429: 'Demasiados intentos. Espera un minuto y vuelve a probar.',
+};
 
 async function motivo(respuesta: Response) {
   if (!CON_MOTIVO.includes(respuesta.status)) return MENSAJES[respuesta.status] ?? FALLO;

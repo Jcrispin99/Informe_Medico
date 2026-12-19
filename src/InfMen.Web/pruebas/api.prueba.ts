@@ -31,7 +31,7 @@ describe('los pedidos a la API', () => {
     expect(await fallo(crearApi('t').leer('x'))).toMatchObject({ estado, message: 'Falta 1 indicador: 0.1.' });
   });
 
-  test.each([[403, 'No tienes permiso para hacer esto.'], [404, 'No se encontró. Puede que ya no tengas acceso.'], [500, 'Algo falló en el sistema. Inténtalo de nuevo.'], [502, 'Algo falló en el sistema. Inténtalo de nuevo.']])(
+  test.each([[403, 'No tienes permiso para hacer esto.'], [404, 'No se encontró. Puede que ya no tengas acceso.'], [429, 'Demasiados intentos. Espera un minuto y vuelve a probar.'], [500, 'Algo falló en el sistema. Inténtalo de nuevo.'], [502, 'Algo falló en el sistema. Inténtalo de nuevo.']])(
     'un %i se explica en español', async (estado, mensaje) => {
       responder(estado, { title: 'Some English title' });
       expect((await fallo(crearApi('t').leer('x'))).message).toBe(mensaje);
