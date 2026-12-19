@@ -4,7 +4,7 @@ Reporte mensual de salud ocupacional por orden de servicio, con la suma de cada 
 
 ## Verlo funcionando
 
-Con datos inventados, sin SQL Server ni Docker. Al cerrar con Ctrl+C se borra todo:
+Con datos inventados, sin PostgreSQL ni Docker. Al cerrar con Ctrl+C se borra todo:
 
 ```bash
 npm --prefix src/InfMen.Web ci            # una vez
@@ -25,26 +25,33 @@ Abre http://localhost:5080. La clave de todos es `clave-de-prueba-123`.
 | Carpeta | Qué tiene |
 |---|---|
 | `src/InfMen.Dominio` | Reglas y datos del negocio. No sabe de web ni de base de datos |
-| `src/InfMen.Api` | API REST, sesión y SQL Server. También entrega las pantallas |
+| `src/InfMen.Api` | API REST, sesión y PostgreSQL. También entrega las pantallas |
 | `src/InfMen.Web` | Las pantallas, en React |
 | `tests/InfMen.Pruebas` | Pruebas. Usan SQLite en memoria, no necesitan nada instalado |
-| `herramientas` | La demostración con datos inventados, los scripts para publicar en IIS y, opcional, la prueba completa contra un SQL Server temporal |
+| `herramientas` | La demostración con datos inventados, los scripts para instalar y publicar en el VPS y, opcional, la prueba completa contra un PostgreSQL temporal |
 
-Necesitas el SDK de .NET 10, Node 22.12 o más nuevo y un SQL Server. El sistema no usa Docker.
+Necesitas el SDK de .NET 10, Node 22.12 o más nuevo y un PostgreSQL 16. El sistema no usa Docker.
 
-## Primera vez, con tu SQL Server
+## Primera vez, con tu PostgreSQL
+
+Crea la base en español, para que los nombres con Ñ y tildes salgan en su sitio. El idioma no se puede cambiar después:
+
+```sql
+create role infmen login password 'TU_CLAVE_DE_BASE';
+create database infmen owner infmen encoding 'UTF8' locale_provider icu icu_locale 'es' template template0;
+```
 
 Estos datos se guardan fuera del proyecto, en los secretos de usuario de .NET. Cambia lo que está en mayúsculas.
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:InfMen" "Server=localhost,1433;Database=InfMen;User Id=sa;Password=TU_CLAVE_SQL;TrustServerCertificate=True" --project src/InfMen.Api
+dotnet user-secrets set "ConnectionStrings:InfMen" "Host=localhost;Database=infmen;Username=infmen;Password=TU_CLAVE_DE_BASE" --project src/InfMen.Api
 dotnet user-secrets set "Sesion:Clave" "$(openssl rand -hex 32)" --project src/InfMen.Api
 dotnet user-secrets set "AdminInicial:Nombre" "TU NOMBRE" --project src/InfMen.Api
 dotnet user-secrets set "AdminInicial:Correo" "TU_CORREO" --project src/InfMen.Api
 dotnet user-secrets set "AdminInicial:Clave" "UNA_CLAVE_DE_12_O_MAS" --project src/InfMen.Api
 ```
 
-Crea la base, carga los 71 indicadores y el primer administrador. Se puede repetir sin problema:
+Crea las tablas, carga los 71 indicadores y el primer administrador. Se puede repetir sin problema:
 
 ```bash
 dotnet run --project src/InfMen.Api -- preparar-bd
@@ -76,7 +83,7 @@ dotnet run --project src/InfMen.Api      # API y documentación en http://localh
 npm --prefix src/InfMen.Web run dev      # pantallas en http://localhost:5190; usa la API de arriba, en otra terminal
 dotnet test                              # pruebas de la API
 npm --prefix src/InfMen.Web test         # pruebas de las pantallas
-herramientas/probar-con-sqlserver.sh     # opcional, con Docker: prueba completa con SQL Server
+herramientas/probar-con-postgres.sh      # opcional, con Docker: prueba completa con PostgreSQL
 dotnet tool restore                      # una vez, para las pruebas de mutación
 dotnet stryker -m '**/Usuarios/*.cs'     # mutación de una parte; los reportes tardan unos 15 minutos
 npm --prefix src/InfMen.Web run mutacion # mutación de las reglas de las pantallas
@@ -93,59 +100,52 @@ dotnet ef migrations add NOMBRE -p src/InfMen.Api -o Datos/Migraciones
 Es lo único del proyecto que usa Docker, y solo en la computadora de quien programa. Levanta una base temporal con datos de ejemplo, te muestra la clave de entrada y borra todo al cerrar con Ctrl+C:
 
 ```bash
-herramientas/probar-con-sqlserver.sh --abierta
+herramientas/probar-con-postgres.sh --abierta
 ```
 
 Deja un usuario de cada rol, octubre de 2026 con una entrega devuelta y el mes pasado abierto, listo para llenar.
 
-## Instalar en el servidor Windows
+## Instalar en un VPS
 
-InfMen queda en `http://SERVIDOR/informes-medicos`, dentro del sitio que IIS ya tiene en el puerto 80. SQL Server guarda los datos y no se usa Docker. Dos scripts publican y configuran IIS; **las migraciones se aplican a mano**. Así se instaló el 18 de diciembre de 2026.
+Para un servidor Linux con [CloudPanel](https://www.cloudpanel.io) y PostgreSQL 16, con el dominio detrás de Cloudflare. No usa Docker, y el servidor no necesita .NET ni Node: se compila en tu computadora, desde lo que está en GitHub.
 
-Todo se ejecuta en el servidor, en PowerShell y desde la carpeta del proyecto.
+Todo se ejecuta en tu computadora, desde la carpeta del proyecto, y entra al servidor por SSH.
 
 **1. Preparar el servidor, una sola vez**
 
-1. Ten a mano un SQL Server, el SDK de .NET 10 y Node.
-2. Activa IIS sin «Publicación WebDAV»: bloquea los pedidos `PUT` y `DELETE`, que la API usa para guardar.
-3. Después de IIS, instala el **Hosting Bundle** de [.NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), 10.0.16 o superior. Reinicia IIS, así que corta un momento los otros sitios.
-
-**2. Publicar**, sin administrador:
-
-```powershell
-.\herramientas\publicar-iis.ps1
+```bash
+herramientas/preparar-vps.sh root@SERVIDOR DOMINIO CORREO_DEL_ADMINISTRADOR [OTRO_DOMINIO]
 ```
 
-Compila la API y las pantallas, y las copia a `C:\Aplicaciones\InfMen`. La primera vez crea ahí `appsettings.Production.json` con la conexión a la base `InfMen` de este servidor y una clave de sesión al azar. Publicar otra vez no lo pisa.
+| Qué crea | Dónde |
+|---|---|
+| La cuenta `infmen`, sin clave ni entrada, y la base `infmen`, a la que solo entra esa cuenta | PostgreSQL del servidor |
+| La configuración, con una clave de sesión al azar. Solo la lee `root` | `/etc/infmen` |
+| El servicio `infmen`, con un tope de 600 MB de memoria | systemd |
+| El sitio | CloudPanel |
+| El límite de intentos para entrar, unos 10 por minuto por visita, y `OTRO_DOMINIO`, que lleva a `DOMINIO` | `/etc/nginx/sites-enabled/infmen.conf` |
 
-Quien lea `Sesion:Clave` puede entrar como cualquiera. Por eso ese archivo solo lo leen los administradores, quien publicó y el sitio.
+Se puede repetir: no cambia la base, las claves ni el sitio que ya existan. No toca los otros sitios.
 
-**3. Crear la base**, a mano y con una cuenta que pueda crear bases en SQL Server. Pide los datos del primer administrador y no los guarda en ningún archivo. Pega el bloque entero:
+Quien lea `Sesion__Clave` puede entrar como cualquiera. No copies `/etc/infmen` a otro lado.
 
-```powershell
-& {
-  cd C:\Aplicaciones\InfMen
-  $env:AdminInicial__Nombre = Read-Host 'Nombre del administrador'
-  $env:AdminInicial__Correo = Read-Host 'Correo'
-  $env:AdminInicial__Clave = Read-Host 'Clave, 12 caracteres o más'
-  & "$env:LOCALAPPDATA\InfMen\Publicacion\InfMen.Api.exe" preparar-bd
-  Remove-Item Env:AdminInicial__*
-}
+**2. Publicar**, la primera vez y con cada versión. Sube lo que está en GitHub, en la rama `main`:
+
+```bash
+herramientas/publicar-vps.sh root@SERVIDOR
 ```
 
-Termina con «Base de datos lista.». Si algo falla, se puede repetir.
+Respalda la base en `/opt/infmen/respaldos`, la actualiza y pone la versión nueva; el sitio se corta unos segundos. Si la nueva no responde, vuelve a la anterior. Guarda las tres últimas versiones y los diez últimos respaldos.
 
-**4. Configurar IIS**, una sola vez y **como administrador**:
+**3. Entrar.** La primera clave del administrador está en el servidor:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\herramientas\configurar-iis.ps1
+```bash
+ssh root@SERVIDOR cat /etc/infmen/admin-inicial.env
 ```
 
-Crea el grupo `InfMen_Pool` y la aplicación, y deja que el sitio lea y escriba datos, sin poder cambiar las tablas. No toca las otras aplicaciones ni reinicia IIS.
+Cámbiala apenas entres y borra ese archivo. Scalar no aparece en el servidor, a propósito.
 
-**5. Comprobar.** Abre `http://SERVIDOR/informes-medicos`, entra con el administrador y verás el tablero vacío. Scalar no aparece en el servidor, a propósito.
-
-**6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
+**4. Cargar los datos.** En este orden, porque cada paso usa el anterior:
 
 1. Como administrador, en **Usuarios**, crea a quien supervisa.
 2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa.
@@ -158,30 +158,19 @@ Una empresa sin orden sale en **Mes** como «Sin orden», y una orden sin titula
 
 Cada orden vigente tiene su propio reporte, y cada médico llena uno por cada orden que atiende. Por eso, **para renovar una orden ponle fecha de fin y agrega la nueva**. Si la anterior queda sin fecha de fin, las dos siguen abiertas y la empresa cuenta dos veces a los mismos trabajadores.
 
-**Para actualizar**, repite el paso 2. Mientras copia, quien entra lee «InfMen se está actualizando». Si a la base le falta una migración, el script dice cuál y no copia nada. Entonces respalda la base, aplica la migración y publica lo que ya se compiló:
-
-```powershell
-cd C:\Aplicaciones\InfMen
-& "$env:LOCALAPPDATA\InfMen\Publicacion\InfMen.Api.exe" preparar-bd
-cd C:\Dev\Informe_Medico
-.\herramientas\publicar-iis.ps1 -SinCompilar
-```
-
-La migración `ReportePorOrden` enlaza cada reporte que ya existe con su orden, sin tocar lo que llenaron los médicos. Publica enseguida: con la base ya migrada, la versión anterior no puede abrir reportes nuevos. Para volver a ella hace falta el respaldo.
-
-La migración `OrdenesPorMedico` agrega una tabla, vacía, y permite que una orden no tenga titular todavía. Los médicos que ya estaban asignados siguen atendiendo todas las órdenes, y cada orden conserva a su titular.
-
 | Si ves | Haz esto |
 |---|---|
-| 404 en `/informes-medicos` | Falta el paso 4 |
-| 500.30 | La API no arranca. El motivo está en el Visor de eventos, registro Aplicación |
-| 500.19 o 500.31 | Falta el Hosting Bundle de .NET 10 |
-| Página en blanco | Se compiló para otra carpeta. Publica con el script, no con `dotnet publish` a secas |
-| Quedó «InfMen se está actualizando» | Repite `publicar-iis.ps1 -SinCompilar` |
+| 502 | InfMen está apagado. `systemctl status infmen` dice si arrancó y `journalctl -u infmen -n 50`, por qué no |
+| 525 | Cloudflare no encuentra el sitio en el servidor. Repite el paso 1 |
+| «Demasiados intentos» | Son más de diez en un minuto desde la misma conexión. Espera un minuto |
 
-**Sin HTTPS, las claves y los datos viajan a la vista por la red.** El puerto 80 no cifra. Se corrige con un certificado en ese sitio de IIS, que sirve para todas sus aplicaciones.
+Para volver a un respaldo, que reemplaza lo que hay ahora:
 
-Para cambiar `/informes-medicos`, edita el nombre en los dos scripts y vuelve a publicar: queda escrito en las pantallas.
+```bash
+systemctl stop infmen
+runuser -u postgres -- pg_restore --clean --if-exists -d infmen < /opt/infmen/respaldos/ARCHIVO.dump
+systemctl start infmen
+```
 
 ## API
 

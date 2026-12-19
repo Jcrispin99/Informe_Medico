@@ -45,8 +45,8 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por orde
 | D6 | Reapertura | El supervisor o el administrador, escribiendo el motivo. | [S] |
 | D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. Puede haber varias a la vez, cada una con trabajadores distintos y con los 71 indicadores. Se puede registrar antes de tener médicos y elegir a su titular después. | [C] |
 | D8 | Tecnología | React y API REST. | [C] |
-| D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
-| D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
+| D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y PostgreSQL 16, que ya está en el VPS. Reemplaza a SQL Server. | [C] |
+| D10 | Dónde se instala | Solo en un VPS Linux con CloudPanel, sin Docker. Con nginx y Cloudflare delante de la API. Reemplaza al servidor Windows con IIS. | [C] |
 | D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
 | D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Cada valor que pone queda en el historial a su nombre. | [C] |
 | D13 | Médicos | Se asignan a la **empresa**. Cada uno atiende todas sus órdenes, también las que se agreguen después, o solo las que se marquen. Tiene una entrega en cada orden vigente que atiende en sus fechas. | [C] |
@@ -414,10 +414,10 @@ Cada etapa termina en algo que se puede usar y probar. En todas: primero la prue
 **Etapa 6. Año y Excel (en pausa).** P6 y exportación con el formato de I1.
 *Lista cuando:* el Excel del sistema coincide celda por celda con uno hecho a mano.
 
-**Etapa 7. Puesta en marcha.** Instalación en el servidor Windows con HTTPS, límite de intentos al entrar, copias de seguridad y **un mes en paralelo** con el Excel actual.
+**Etapa 7. Puesta en marcha.** Instalación en el VPS con HTTPS, límite de intentos al entrar, copias de seguridad y **un mes en paralelo** con el Excel actual.
 *Lista cuando:* los dos dan lo mismo y se deja de usar el Excel.
 
-**Herramientas** [S]: ASP.NET Core (.NET 10), EF Core, SQL Server, React con TypeScript, ClosedXML para Excel y xUnit para pruebas.
+**Herramientas** [S]: ASP.NET Core (.NET 10), EF Core, PostgreSQL, React con TypeScript, ClosedXML para Excel y xUnit para pruebas.
 
 ---
 

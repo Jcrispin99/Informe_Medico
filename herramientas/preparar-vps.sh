@@ -33,17 +33,20 @@ pg() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qAt -c "$1" </dev/null; }
 pg "revoke all on database infmen from public"
 
 paso "Configuración, que solo lee root"
-[ -e /etc/infmen/infmen.env ] || cat >/etc/infmen/infmen.env <<FIN
+if [ ! -e /etc/infmen/infmen.env ]; then
+  # Solo la primera vez: después, quien administra cambia su clave y borra este archivo.
+  cat >/etc/infmen/admin-inicial.env <<FIN
+AdminInicial__Nombre=Administrador
+AdminInicial__Correo=$correo
+AdminInicial__Clave=$(al_azar 10)
+FIN
+  cat >/etc/infmen/infmen.env <<FIN
 ASPNETCORE_ENVIRONMENT=Production
 ASPNETCORE_URLS=http://127.0.0.1:8120
 ConnectionStrings__InfMen="Host=/var/run/postgresql;Database=infmen;Username=infmen;Maximum Pool Size=10"
 Sesion__Clave=$(al_azar 32)
 FIN
-[ -e /etc/infmen/admin-inicial.env ] || cat >/etc/infmen/admin-inicial.env <<FIN
-AdminInicial__Nombre=Administrador
-AdminInicial__Correo=$correo
-AdminInicial__Clave=$(al_azar 10)
-FIN
+fi
 
 paso "Servicio"
 cat >/etc/systemd/system/infmen.service <<'FIN'
@@ -131,5 +134,5 @@ rm "$antes"
 systemctl reload nginx
 
 echo "Listo. Ahora publica con: herramientas/publicar-vps.sh"
-echo "La primera clave del administrador está en el servidor, en /etc/infmen/admin-inicial.env"
+[ ! -e /etc/infmen/admin-inicial.env ] || echo "La primera clave del administrador está en el servidor, en /etc/infmen/admin-inicial.env"
 REMOTO
