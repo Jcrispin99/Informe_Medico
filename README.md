@@ -148,12 +148,15 @@ Crea el grupo `InfMen_Pool` y la aplicación, y deja que el sitio lea y escriba 
 **6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
 
 1. Como administrador, en **Usuarios**, crea a quien supervisa.
-2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa. En su ficha crea y asigna a sus médicos, y luego registra sus órdenes de servicio, cada una con uno de ellos como titular.
-3. El sistema abre solo el mes que terminó y el actual. Revisa cada hora; para no esperar, en **Mes** pasa al mes que quieras y pulsa **Abrir**. Cada médico ya ve lo que le toca llenar.
+2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa.
+3. En su ficha, registra sus órdenes de servicio. Todavía no hace falta un titular.
+4. Más abajo, crea y asigna a sus médicos. Cada uno atiende todas las órdenes, también las que agregues después, o solo las que marques.
+5. Vuelve a cada orden y elige a su titular, entre quienes la atienden.
+6. El sistema abre solo el mes que terminó y el actual. Revisa cada hora; para no esperar, en **Mes** pasa al mes que quieras y pulsa **Abrir**. Cada médico ya ve lo que le toca llenar.
 
-Una empresa sin orden sale en **Mes** como «Sin orden» y sus médicos no ven nada. Al registrar la orden, su fecha de contratación decide desde qué mes hay reporte.
+Una empresa sin orden sale en **Mes** como «Sin orden», y una orden sin titular, como «Sin titular». Mientras tanto, sus médicos no ven nada. Cuando la orden tiene titular, su fecha de contratación decide desde qué mes hay reporte.
 
-Cada orden vigente tiene su propio reporte, y los médicos de la empresa llenan uno por orden. Por eso, **para renovar una orden ponle fecha de fin y agrega la nueva**. Si la anterior queda sin fecha de fin, las dos siguen abiertas y la empresa cuenta dos veces a los mismos trabajadores.
+Cada orden vigente tiene su propio reporte, y cada médico llena uno por cada orden que atiende. Por eso, **para renovar una orden ponle fecha de fin y agrega la nueva**. Si la anterior queda sin fecha de fin, las dos siguen abiertas y la empresa cuenta dos veces a los mismos trabajadores.
 
 **Para actualizar**, repite el paso 2. Mientras copia, quien entra lee «InfMen se está actualizando». Si a la base le falta una migración, el script dice cuál y no copia nada. Entonces respalda la base, aplica la migración y publica lo que ya se compiló:
 
@@ -165,6 +168,8 @@ cd C:\Dev\Informe_Medico
 ```
 
 La migración `ReportePorOrden` enlaza cada reporte que ya existe con su orden, sin tocar lo que llenaron los médicos. Publica enseguida: con la base ya migrada, la versión anterior no puede abrir reportes nuevos. Para volver a ella hace falta el respaldo.
+
+La migración `OrdenesPorMedico` agrega una tabla, vacía, y permite que una orden no tenga titular todavía. Los médicos que ya estaban asignados siguen atendiendo todas las órdenes, y cada orden conserva a su titular.
 
 | Si ves | Haz esto |
 |---|---|
@@ -190,8 +195,8 @@ Para cambiar `/informes-medicos`, edita el nombre en los dos scripts y vuelve a 
 | `GET /api/empresas/{id}/logo` | La imagen del logo | Con sesión |
 | `POST /api/empresas`, `PUT /{id}`, `PUT /{id}/logo` | Crear, corregir, desactivar y poner logo | Supervisor y administrador |
 | `GET` y `POST /api/medicos` | Médicos con acceso, para asignarlos, y crear la cuenta de uno | Supervisor y administrador |
-| `POST`, `PUT` y `DELETE` en `/api/empresas/{id}/medicos` | Asignar médicos por fechas | Supervisor y administrador |
-| `POST` y `PUT` en `/api/empresas/{id}/ordenes` | Órdenes de servicio y su titular | Supervisor y administrador |
+| `POST`, `PUT` y `DELETE` en `/api/empresas/{id}/medicos` | Asignar médicos por fechas y por órdenes. Sin `ordenes`, las atiende todas | Supervisor y administrador |
+| `POST` y `PUT` en `/api/empresas/{id}/ordenes` | Órdenes de servicio y su titular, que puede quedar para después | Supervisor y administrador |
 | `GET`, `POST` y `PUT` en `/api/usuarios`, `PUT /{id}/clave` | Usuarios y claves | Administrador |
 | `GET /api/entregas?mes=2026-11` | Mis entregas del mes. Sin `mes`, todo lo que me falta enviar | Médico, solo las suyas |
 | `GET /api/entregas/{id}` | Una entrega, con el mes anterior | Médico, solo las suyas. Administrador, todas |

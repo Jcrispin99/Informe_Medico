@@ -43,13 +43,13 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por orde
 | D4 | Datos de toda la orden | Los llena solo el **médico titular** de esa orden, para no contarlos dos veces. | [S] |
 | D5 | Cierre | Lo hace el supervisor o superintendente, o el administrador. | [C] |
 | D6 | Reapertura | El supervisor o el administrador, escribiendo el motivo. | [S] |
-| D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. Puede haber varias a la vez, cada una con trabajadores distintos y con los 71 indicadores. | [C] |
+| D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. Puede haber varias a la vez, cada una con trabajadores distintos y con los 71 indicadores. Se puede registrar antes de tener médicos y elegir a su titular después. | [C] |
 | D8 | Tecnología | React y API REST. | [C] |
 | D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
 | D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
 | D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
 | D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Cada valor que pone queda en el historial a su nombre. | [C] |
-| D13 | Médicos | Se asignan a la **empresa**, no a cada orden. Cada médico tiene una entrega en cada orden vigente en sus fechas. | [C] |
+| D13 | Médicos | Se asignan a la **empresa**. Cada uno atiende todas sus órdenes, también las que se agreguen después, o solo las que se marquen. Tiene una entrega en cada orden vigente que atiende en sus fechas. | [C] |
 | D14 | Vista por empresa | Es la suma de sus órdenes. Se calcula al mirarla y no se guarda ni se cierra aparte. | [C] |
 
 ---
@@ -277,7 +277,7 @@ Entrega de cada médico:   Borrador ──> Enviada ──> (Devuelta ──> En
 Reporte de la orden:      Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
 ```
 
-1. Desde el primer día del mes, el sistema abre un reporte por cada orden vigente de las empresas activas. En cada uno pone una entrega por cada médico de la empresa asignado en los días de esa orden. Así se llena durante el mes y hasta el día 5 del siguiente. Revisa cada hora: una orden o un médico que se cargan tarde entran en la siguiente revisión. El supervisor también puede abrir el mes en el momento, o uno anterior.
+1. Desde el primer día del mes, el sistema abre un reporte por cada orden vigente y con titular de las empresas activas. En cada uno pone una entrega por cada médico que atiende esa orden en sus días. Así se llena durante el mes y hasta el día 5 del siguiente. Revisa cada hora: una orden o un médico que se cargan tarde entran en la siguiente revisión. El supervisor también puede abrir el mes en el momento, o uno anterior.
 2. Cada médico llena su entrega. Se guarda sola como borrador.
 3. El médico la envía y ya no puede cambiarla.
 4. Cuando todas están enviadas, el reporte pasa a **En revisión**.
@@ -295,17 +295,19 @@ Cada orden se revisa y se cierra por su lado. Una empresa está cerrada cuando l
 - **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de toda la orden pasan al nuevo titular, que debe revisarlos y enviarlos.
 - **Orden que se renueva a mitad de mes:** ese mes hay dos reportes, uno por orden. El médico llena en cada uno lo de sus días. La orden nueva muestra como mes anterior lo de la que terminó, si hay una sola.
 - **Empresa sin orden en el mes:** no se le abre reporte. Aparece en el tablero con ese motivo.
+- **Orden sin titular:** tampoco se le abre, porque nadie podría enviar los indicadores T. Aparece en el tablero con ese motivo hasta que se elija a su titular.
+- **Cambio de las órdenes que atiende un médico:** vale para los meses que se abran después. En los ya abiertos conserva su entrega, y el supervisor puede retirarlo.
 
 **Permisos.** El administrador puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Donde este plan dice que algo lo hace el supervisor, también puede hacerlo el administrador. El historial guarda quién fue.
 
 | Acción | Médico | Supervisor | Administrador |
 |---|---|---|---|
 | Llenar y enviar una entrega | Solo la suya | No | La de cualquier médico, y queda a su nombre en el historial |
-| Ver el consolidado de una orden | Solo de sus empresas | Todas | Todas |
+| Ver el consolidado de una orden | Solo de las que atiende | Todas | Todas |
 | Ver la suma de una empresa | No | Sí | Sí |
 | Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | Sí |
 | Ver el historial | No | Sí | Sí |
-| Exportar a Excel | Solo de sus empresas | Todas | Todas |
+| Exportar a Excel | Solo de las que atiende | Todas | Todas |
 | Empresas, logo, médicos asignados y órdenes | No | Sí | Sí |
 | Crear la cuenta de un médico | No | Sí | Sí |
 | Las demás cuentas, claves, accesos y catálogo | No | No | Sí |
@@ -325,9 +327,9 @@ Empresa ─┬─ Asignación ── Usuario (médico)
 | Entidad | Datos | Regla |
 |---|---|---|
 | **Empresa** | Razón social, nombre comercial, RUC, logo, dirección, correo, teléfono, persona de contacto, activa | RUC único. No se borra, se desactiva |
-| **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | El número no se repite en la empresa. Puede haber varias vigentes a la vez |
+| **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular, opcional | El número no se repite en la empresa. Puede haber varias vigentes a la vez |
 | **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único. El rol no cambia: si alguien cambia de función, se le crea otra cuenta |
-| **Asignación** | Médico, empresa, y desde y hasta, opcionales | Sin fechas, el médico atiende siempre. El titular debe estar asignado hasta que termine su orden. Un mismo médico no se asigna dos veces en las mismas fechas |
+| **Asignación** | Médico, empresa, órdenes que atiende, y desde y hasta, opcionales | Sin órdenes marcadas, las atiende todas. Sin fechas, atiende siempre. El titular debe atender su orden hasta que termine. Un mismo médico no se asigna dos veces en las mismas fechas |
 | **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
 | **Reporte mensual** | Orden, año, mes, estado, número de la orden y titular **de ese momento**, quién cerró y cuándo | Único por orden, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
@@ -467,6 +469,8 @@ Si no hay respuesta, se usa el supuesto.
 11. Dos personas que crean el mismo mes a la vez no generan dos reportes de la misma orden.
 12. Una empresa con dos órdenes, de 200 y 80 trabajadores, muestra 280 en 0.2, y cada orden conserva lo suyo.
 13. Si una orden termina a mitad de mes y otra la renueva, los exámenes de las dos se suman y el total de trabajadores es solo el de la nueva.
+14. Un médico que atiende una sola orden no ve los reportes de las demás, ni escribiendo la dirección a mano.
+15. Una orden sin titular no abre su mes, y el tablero lo dice.
 
 ---
 

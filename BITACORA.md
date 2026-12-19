@@ -2,6 +2,35 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-19 · Las órdenes van primero, y cada médico puede atender solo algunas
+
+Lo pidió el dueño del proyecto al cargar su primera empresa: la ficha no dejaba crear una orden sin tener antes un médico. Quiere registrar las órdenes, después vincular a los médicos, y poder limitar a cada uno a ciertas órdenes.
+
+| Qué | Por qué |
+|---|---|
+| Una orden se registra sin titular, y se elige después | Las órdenes se conocen antes que los médicos |
+| Cada médico atiende todas las órdenes de la empresa, o solo las que se marquen | En una empresa con varias órdenes no siempre las atienden los mismos |
+| Sin órdenes marcadas, las atiende todas, también las que se agreguen después | Es lo habitual, y los médicos que ya estaban asignados siguen igual |
+| Una orden sin titular no abre su mes, y **Mes** la muestra como «Sin titular» | Nadie podría enviar los indicadores que llena el titular, y el reporte no se cerraría |
+| El titular tiene que atender su orden hasta que termine | Si no, la orden se quedaría sin titular a medio mes |
+| Un médico limitado a una orden no ve los reportes de las demás | Solo le toca lo suyo |
+| En la ficha, las órdenes están antes que los médicos | Es el orden en que se cargan |
+
+**A tener en cuenta**
+
+- Cambiar las órdenes de un médico vale para los meses que se abran después. En los ya abiertos conserva su entrega; si no le toca, supervisión lo retira desde el reporte.
+- A un médico limitado no le llegan solas las órdenes nuevas: hay que marcárselas.
+- La migración `OrdenesPorMedico` agrega una tabla y permite órdenes sin titular. Para volver a la versión anterior, todas las órdenes tienen que tener titular.
+
+**Cómo se comprobó**
+
+- 193 pruebas de la API y 228 de las pantallas. Las de las reglas nuevas fallaron antes del cambio; las que pidieron las mutaciones se comprobaron con ellas.
+- Mutaciones en lo que cambió. En la API sobrevivieron 2 de 71 y pidieron ampliar dos pruebas: un médico con dos órdenes de tres, y el motivo de una orden sin titular. En las pantallas sobrevivían 87 de 559, y la más seria era el caso pedido: ninguna prueba elegía al titular de una orden que ya existía sin él. Con cuatro pruebas más, en las partes reforzadas quedan 40 de 351: colores, clases de estilo, foco inicial, el anillo y el tipo de campo de las fechas.
+- Actualización ensayada sobre una copia de una base en uso, dos veces seguidas: conserva lo que había.
+- `herramientas/probar-con-sqlserver.sh` completo, ahora con una orden sin titular y un médico limitado a una sola. Sus 31 comprobaciones pasan.
+- Recorrido en un navegador, del principio al final: dos órdenes sin médicos, un médico limitado a una, su titular, y noviembre abierto solo para esa. Los formularios y el tablero caben a 390, 1000, 1440 y 1920 px.
+- No se probó en el servidor Windows.
+
 ## 2026-12-18 · Un reporte por orden de servicio
 
 Lo pidió el dueño del proyecto: se evalúa por orden de servicio, no por empresa, y supervisión mira las dos cosas. Confirmó tres puntos: los médicos se asignan a la empresa, cada orden llena los 71 indicadores, y dos órdenes a la vez cubren a trabajadores distintos.
