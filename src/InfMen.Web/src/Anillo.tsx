@@ -1,56 +1,63 @@
 import { type ReactNode, useId } from 'react';
-import { centro, tramo } from './trazos';
+import { type Arco, centro, repartir, tramo } from './trazos';
 
 export type Tono = 'ambar' | 'hielo' | 'espera' | 'apagado';
 export interface Tramo {
   id: number | string; tono: Tono; esta?: boolean; elegir?: () => void;
   /** Cuánto está lleno, de 0 a 1. */
   parte?: number;
+  /** Cuánto ocupa frente a los demás. Sin peso, todos ocupan igual. */
+  peso?: number;
+  /** Avisa cuando se pasa por encima y cuando se sale. */
+  mirar?: (encima: boolean) => void;
   /** Un trazo en una caja de 24, o unas letras. */
   icono?: string; letras?: string;
 }
 
 const CAJA = 480;
 const LADO_ICONO = 28;
-/** Con más tramos que estos, los dibujos ya no caben. */
-const MAXIMO_CON_DIBUJO = 16;
+/** En un tramo con menos grados que estos, el dibujo ya no cabe. */
+const MINIMO_CON_DIBUJO = 14;
 
 /** El anillo de luz. Es un resumen para la vista: todo lo que se toca aquí está también en la lista de al lado. */
 export function Anillo({ tramos, children }: { tramos: Tramo[]; children: ReactNode }) {
+  const arcos = repartir(tramos.map((t) => t.peso ?? 1));
+  const luces = tramos.flatMap((t, i) => { const arco = arcos[i]; return arco?.ancho ? [{ ...t, arco }] : []; });
   return (
     <div className="anillo">
       <svg aria-hidden="true" viewBox={`0 0 ${CAJA} ${CAJA}`}>
-        {tramos.length === 0 && <circle className="tramo apagado" cx="240" cy="240" r="196" />}
-        {tramos.map((t, i) => <Luz key={t.id} {...t} i={i} n={tramos.length} />)}
+        {luces.length === 0 && <circle className="tramo apagado" cx="240" cy="240" r="196" />}
+        {luces.map((t) => <Luz key={t.id} {...t} />)}
       </svg>
       <div className="anillo-centro">{children}</div>
     </div>
   );
 }
 
-function Luz({ tono, esta, elegir, parte = 1, icono, letras, i, n }: Tramo & { i: number; n: number }) {
-  const mascara = useId();
+function Luz({ tono, esta, elegir, mirar, parte = 1, icono, letras, arco }: Tramo & { arco: Arco }) {
   const aMedias = parte < 1;
-  const encendido = tono === 'ambar' || tono === 'hielo';
-  const lleno = tramo(i, n, parte);
-  const dibujo = (tinta: 'clara' | 'oscura') => n <= MAXIMO_CON_DIBUJO && <Dibujo tinta={tinta} icono={icono} letras={letras} i={i} n={n} />;
   return (
-    <g className={[esta && 'esta', elegir && 'elegible'].filter(Boolean).join(' ')} onClick={elegir}>
-      <path className={`tramo ${aMedias ? 'espera' : tono}`} d={tramo(i, n)} />
-      {aMedias && <path className={`tramo ${tono}`} d={lleno} />}
-      {dibujo(encendido && !aMedias ? 'oscura' : 'clara')}
-      {/* A medio llenar, el dibujo va en tinta oscura justo donde hay luz. */}
-      {encendido && aMedias && (
-        <>
-          <mask id={mascara} maskUnits="userSpaceOnUse" x="0" y="0" width={CAJA} height={CAJA}><path d={lleno} fill="none" stroke="white" strokeWidth="80" /></mask>
-          <g mask={`url(#${mascara})`}>{dibujo('oscura')}</g>
-        </>
-      )}
+    <g className={[esta && 'esta', elegir && 'elegible'].filter(Boolean).join(' ')} onClick={elegir} onMouseEnter={mirar && (() => mirar(true))} onMouseLeave={mirar && (() => mirar(false))}>
+      <path className={`tramo ${aMedias ? 'espera' : tono}`} d={tramo(arco)} />
+      {aMedias && <path className={`tramo ${tono}`} d={tramo(arco, parte)} />}
+      {arco.ancho >= MINIMO_CON_DIBUJO && <Dibujo tono={tono} parte={parte} icono={icono} letras={letras} arco={arco} />}
     </g>
   );
 }
 
-function Dibujo({ tinta, icono, letras, i, n }: { tinta: string; icono: string | undefined; letras: string | undefined; i: number; n: number }) {
-  if (icono) return <svg className={`icono ${tinta}`} {...centro(i, n, LADO_ICONO)} width={LADO_ICONO} height={LADO_ICONO} viewBox="0 0 24 24"><path d={icono} /></svg>;
-  return <text className={`letras ${tinta}`} {...centro(i, n, 0)}>{letras}</text>;
+/** Va en tinta oscura donde hay luz. A medio llenar se pinta dos veces, y la oscura se recorta por lo lleno. */
+function Dibujo({ tono, parte, icono, letras, arco }: { tono: Tono; parte: number; icono: string | undefined; letras: string | undefined; arco: Arco }) {
+  const mascara = useId();
+  const en = (tinta: 'clara' | 'oscura') => (icono
+    ? <svg className={`icono ${tinta}`} {...centro(arco, LADO_ICONO)} width={LADO_ICONO} height={LADO_ICONO} viewBox="0 0 24 24"><path d={icono} /></svg>
+    : <text className={`letras ${tinta}`} {...centro(arco, 0)}>{letras}</text>);
+  if (tono !== 'ambar' && tono !== 'hielo') return en('clara');
+  if (parte === 1) return en('oscura');
+  return (
+    <>
+      {en('clara')}
+      <mask id={mascara} maskUnits="userSpaceOnUse" x="0" y="0" width={CAJA} height={CAJA}><path d={tramo(arco, parte)} fill="none" stroke="white" strokeWidth="80" /></mask>
+      <g mask={`url(#${mascara})`}>{en('oscura')}</g>
+    </>
+  );
 }

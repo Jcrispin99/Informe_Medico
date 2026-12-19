@@ -40,7 +40,7 @@ describe('moverse por la administración', () => {
 
   test('supervisión carga empresas, pero no usuarios, aunque escriba la dirección', async () => {
     await abrir('/usuarios', { 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] }, 'Supervisor');
-    expect(screen.getByRole('heading', { name: '1 orden espera tu revisión' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Todas las empresas' })).toBeVisible();
     expect(within(screen.getByRole('navigation', { name: 'Lugares' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Mes', 'Empresas']);
     expect(screen.getByText('Ana Ruiz, supervisión')).toBeVisible();
   });
@@ -56,9 +56,10 @@ describe('moverse por la administración', () => {
   });
 
   test.each<Rol>(['Administrador', 'Supervisor'])('desde el mes, %s llega a la ficha de una empresa sin orden', async (rol) => {
-    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
-    await pulsar(/Servicios Lima/);
-    expect(screen.getByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
+    const sinReporte = [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden' as const, motivo: 'No tiene orden de servicio en ese mes.' }];
+    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte }), 'GET catalogo': CATALOGO, 'GET reportes/empresa/9?mes=2026-11': suma({ empresa: { id: 9, razonSocial: 'Servicios Lima' }, ordenes: [], sinReporte }) }, rol);
+    await userEvent.click(screen.getByRole('link', { name: /Servicios Lima/ }));
+    expect(await screen.findByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
   });
 
   test.each<Rol>(['Administrador', 'Supervisor'])('recién instalado, el mes lleva a %s a agregar la primera empresa', async (rol) => {

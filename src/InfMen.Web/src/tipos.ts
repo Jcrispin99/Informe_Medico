@@ -38,12 +38,15 @@ export interface Avance {
   id: number; medico: Medico; esTitular: boolean; estado: EstadoEntrega;
   llenos: number; total: number; enviadaEl: string | null; observacion: string | null;
 }
-export interface ReporteResumen { id: number; empresa: EmpresaBreve; ordenNumero: string; estado: EstadoReporte; entregas: Avance[] }
+export interface ReporteResumen { id: number; empresa: EmpresaBreve; ordenNumero: string; estado: EstadoReporte; examenes: number | null; entregas: Avance[] }
 export type QueFalta = 'Orden' | 'Titular' | 'Abrir';
 /** Una orden sin reporte o, sin número, una empresa que no tiene orden ese mes. */
 export interface EmpresaSinReporte { id: number; razonSocial: string; ordenNumero: string | null; falta: QueFalta; motivo: string }
-export interface Tablero { mes: string; limite: string; reportes: ReporteResumen[]; sinReporte: EmpresaSinReporte[] }
-export interface ExamenesDelMes { mes: string; total: number | null }
+/** Un mes de un vistazo. Sin valor, nadie lo llenó. */
+export interface Cifras { trabajadores: number | null; examenes: number | null; diasDeDescanso: number | null; retirosProgramados: number | null; retirosHechos: number | null }
+export interface Tablero { mes: string; limite: string; reportes: ReporteResumen[]; sinReporte: EmpresaSinReporte[]; cifras: Cifras; anterior: Cifras }
+/** Todos, y los de las órdenes elegidas. */
+export interface ExamenesDelMes { mes: string; total: number | null; elegidos: number | null }
 
 export interface Parte { medicoId: number; medico: string; cantidad: number; detalle: string | null }
 export interface Linea { codigo: string; total: number | null; partes: Parte[] }
@@ -53,8 +56,13 @@ export interface Reporte {
   cerradoPor: string | null; cerradoEl: string | null; entregas: Avance[]; indicadores: Linea[]; calculados: Calculado[];
 }
 /** Sin llegar al cierre, lo que se cuenta a fin de mes no se le suma. */
-export interface OrdenDelMes { reporteId: number; numero: string; estado: EstadoReporte; alCierre: boolean }
+export interface OrdenDelMes { id: number; reporteId: number; numero: string; estado: EstadoReporte; elegida: boolean; alCierre: boolean; examenes: number | null }
 export interface LineaDeEmpresa { codigo: string; total: number | null; partes: { reporteId: number; cantidad: number }[] }
-export interface ReporteDeEmpresa { empresa: EmpresaBreve; mes: string; ordenes: OrdenDelMes[]; indicadores: LineaDeEmpresa[]; calculados: Calculado[] }
+export interface Resultado { nombre: string; aptos: number | null; conRestriccion: number | null; noAptos: number | null }
+/** Todo es de las órdenes elegidas, menos la lista de órdenes y lo que falta. */
+export interface ReporteDeEmpresa {
+  empresa: EmpresaBreve; mes: string; ordenes: OrdenDelMes[]; sinReporte: EmpresaSinReporte[];
+  cifras: Cifras; anterior: Cifras; meses: ExamenesDelMes[]; resultados: Resultado[]; cronicas: Calculado[]; indicadores: LineaDeEmpresa[];
+}
 export type Accion = 'Abierto' | 'ValorCambiado' | 'Enviada' | 'Devuelta' | 'Retirada' | 'TitularCambiado' | 'Cerrado' | 'Reabierto';
 export interface Movimiento { cuando: string; quien: string; accion: Accion; medico: string | null; codigo: string | null; antes: string | null; despues: string | null; motivo: string | null }

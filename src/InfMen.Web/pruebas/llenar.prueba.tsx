@@ -155,7 +155,7 @@ describe('llenar el mes', () => {
     entrarComo('Supervisor');
     servidor({ 'GET reportes': tablero(), 'GET reportes/examenes?hasta=2026-11': [] });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: '1 orden espera tu revisión' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Todas las empresas' })).toBeVisible();
   });
 
   test('una ya enviada solo se mira', async () => {

@@ -1,6 +1,6 @@
 {
   "testRunner": "vitest",
-  "mutate": ["src/{api,cuaderno,fechas,hoja,recursos,ruta,sesion,trazos,useDatos}.ts"],
+  "mutate": ["src/{api,cuaderno,fechas,hoja,numeros,recursos,ruta,sesion,trazos,useDatos}.ts"],
   "reporters": ["json", "clear-text"],
   "clearTextReporter": { "allowColor": false, "reportTests": false, "logTests": false },
   "timeoutMS": 2000,

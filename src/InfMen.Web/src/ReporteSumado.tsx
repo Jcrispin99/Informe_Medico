@@ -1,11 +1,12 @@
 import type { Api } from './api';
 import { Historial } from './Historial';
 import { Esperando } from './Marco';
-import { ESTADO } from './OrdenesDelMes';
 import { leerCatalogo } from './recursos';
+import { ESTADO } from './ReporteDeEmpresa';
 import { Revision } from './Revision';
 import { useSesion } from './sesion';
-import { type LineaSumada, Sumado } from './Sumado';
+import { Sumado } from './Sumado';
+import type { LineaSumada } from './Tabla';
 import type { Linea, Reporte } from './tipos';
 import { useDatos } from './useDatos';
 
@@ -32,7 +33,7 @@ export function ReporteSumado({ id }: { id: string }) {
       pie={supervisa && <Historial key={JSON.stringify(reporte.entregas) + reporte.estado} catalogo={catalogo} reporte={reporte.id} />}
     >
       <Revision completa reporte={reporte} alCambiar={(nuevo) => poner({ catalogo, reporte: nuevo })} />
-      {supervisa && <a className="suelto" href={`#/empresa/${reporte.empresa.id}/${reporte.mes}`}>Ver la suma de la empresa</a>}
+      {supervisa && <a className="suelto" href={`#/empresa/${reporte.empresa.id}/${reporte.mes}`}>Ver el reporte de la empresa</a>}
     </Sumado>
   );
 }

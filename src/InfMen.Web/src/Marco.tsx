@@ -11,8 +11,8 @@ const USUARIOS = { nombre: 'Usuarios', ruta: '#/usuarios', pantallas: ['usuarios
 /** A dónde puede ir cada quien, y qué pantallas son de cada lugar. */
 const LUGARES = { Medico: [], Supervisor: [MES, EMPRESAS], Administrador: [MES, EMPRESAS, USUARIOS] };
 
-/** Toda pantalla con sesión: el anillo a la izquierda y el trabajo a la derecha. */
-export function Marco({ izquierda, children }: { izquierda: ReactNode; children: ReactNode }) {
+/** Toda pantalla con sesión: el anillo a la izquierda y el trabajo a la derecha. Lo que vale para los dos va arriba. */
+export function Marco({ arriba, izquierda, children }: { arriba?: ReactNode; izquierda: ReactNode; children: ReactNode }) {
   const { usuario, salir } = useSesion();
   return (
     <div className="pantalla">
@@ -23,6 +23,7 @@ export function Marco({ izquierda, children }: { izquierda: ReactNode; children:
         <a href="#/clave">Cambiar clave</a>
         <button type="button" className="enlace" onClick={() => salir()}>Salir</button>
       </header>
+      {arriba && <div className="arriba">{arriba}</div>}
       <div className="lado">{izquierda}</div>
       <main className="trabajo">{children}</main>
     </div>

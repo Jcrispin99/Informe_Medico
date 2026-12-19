@@ -10,3 +10,5 @@ const suscribir = (oyente: () => void) => {
 export const useRuta = () => useSyncExternalStore(suscribir, () => location.hash).replace(/^#\/?/, '').split('/');
 
 export const ir = (...partes: (string | number)[]) => { location.hash = '/' + partes.join('/'); };
+/** Cambia la dirección sin dejar un paso atrás: para lo que se prende y se apaga dentro de una misma pantalla. */
+export const ajustar = (...partes: (string | number)[]) => location.replace('#/' + partes.join('/'));

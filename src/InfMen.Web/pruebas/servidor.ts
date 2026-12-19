@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Avance, Cuenta, Empresa, EmpresaResumen, Entrega, EntregaResumen, Indicador, Reporte, ReporteDeEmpresa, Rol, Seccion, Sesion, Tablero } from '../src/tipos';
+import type { Avance, Cifras, Cuenta, Empresa, EmpresaResumen, Entrega, EntregaResumen, ExamenesDelMes, Indicador, Reporte, ReporteDeEmpresa, Rol, Seccion, Sesion, Tablero } from '../src/tipos';
 
 /** Lo que responde la API a «MÉTODO ruta»: los datos, o una función que los calcula. */
 type Rutas = Record<string, unknown>;
@@ -60,23 +60,36 @@ export const reporte = (cambios: Partial<Reporte> = {}): Reporte => ({
   ], ...cambios,
 });
 
+export const cifras = (cambios: Partial<Cifras> = {}): Cifras => ({ trabajadores: 1258, examenes: 40, diasDeDescanso: 19, retirosProgramados: 4, retirosHechos: 3, ...cambios });
+
 export const tablero = (cambios: Partial<Tablero> = {}): Tablero => ({
-  mes: '2026-11', limite: '2026-12-05', sinReporte: [], reportes: [
-    { id: 3, empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, ordenNumero: 'OS-15', estado: 'EnRevision', entregas: [avance(), LUIS] },
-    { id: 4, empresa: { id: 2, razonSocial: 'Pesquera Bahía Azul' }, ordenNumero: 'OS-20', estado: 'Abierto', entregas: [avance({ estado: 'Borrador' }), avance({ id: 9, estado: 'Devuelta' })] },
-    { id: 5, empresa: { id: 3, razonSocial: 'Textiles del Centro' }, ordenNumero: 'OS-30', estado: 'Cerrado', entregas: [avance()] },
+  mes: '2026-11', limite: '2026-12-05', sinReporte: [], cifras: cifras(), anterior: cifras({ trabajadores: 1200, diasDeDescanso: null, retirosHechos: 2 }), reportes: [
+    { id: 3, empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, ordenNumero: 'OS-15', estado: 'EnRevision', examenes: 25, entregas: [avance(), LUIS] },
+    { id: 4, empresa: { id: 2, razonSocial: 'Pesquera Bahía Azul' }, ordenNumero: 'OS-20', estado: 'Abierto', examenes: null, entregas: [avance({ estado: 'Borrador' }), avance({ id: 9, estado: 'Devuelta' })] },
+    { id: 5, empresa: { id: 3, razonSocial: 'Textiles del Centro' }, ordenNumero: 'OS-30', estado: 'Cerrado', examenes: 15, entregas: [avance()] },
   ], ...cambios,
 });
 
-/** Una empresa con dos órdenes a la vez. */
+/** Los últimos seis meses, de junio a noviembre. Sin elegir órdenes, los elegidos son todos. */
+export const meses = (totales: (number | null)[], elegidos = totales): ExamenesDelMes[] =>
+  totales.map((total, i) => ({ mes: `2026-${String(i + 6).padStart(2, '0')}`, total, elegidos: elegidos[i] ?? null }));
+
+/** Una empresa con tres órdenes a la vez. Sin elegir, se suman todas. */
 export const suma = (cambios: Partial<ReporteDeEmpresa> = {}): ReporteDeEmpresa => ({
-  empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, mes: '2026-11', calculados: [{ nombre: 'Cumplimiento de retiro', unidad: '%', valor: 75 }],
-  ordenes: [{ reporteId: 3, numero: 'OS-15', estado: 'Cerrado', alCierre: true }, { reporteId: 6, numero: 'OS-16', estado: 'Abierto', alCierre: true }],
+  empresa: { id: 1, razonSocial: 'Minera Ejemplo S.A.C.' }, mes: '2026-11', sinReporte: [],
+  ordenes: [
+    { id: 60, reporteId: 3, numero: 'OS-15', estado: 'Cerrado', elegida: true, alCierre: true, examenes: 25 },
+    { id: 61, reporteId: 6, numero: 'OS-16', estado: 'Abierto', elegida: true, alCierre: true, examenes: 10 },
+    { id: 62, reporteId: 7, numero: 'OS-17', estado: 'EnRevision', elegida: true, alCierre: true, examenes: 5 },
+  ],
+  cifras: cifras(), anterior: cifras({ trabajadores: 1200, diasDeDescanso: null, retirosHechos: 2 }), meses: meses([null, 20, 22, 21, 30, 40]),
+  resultados: [{ nombre: 'Preocupacionales', aptos: 20, conRestriccion: 3, noAptos: 1 }, { nombre: 'Anuales', aptos: null, conRestriccion: null, noAptos: null }],
+  cronicas: [{ nombre: 'sobrepeso', unidad: '%', valor: 20 }, { nombre: 'obesidad', unidad: '%', valor: 4.5 }, { nombre: 'dislipidemia', unidad: '%', valor: 25 }, { nombre: 'diabetes', unidad: '%', valor: null }],
   indicadores: [
     { codigo: '0.2', total: 1258, partes: [{ reporteId: 3, cantidad: 1208 }, { reporteId: 6, cantidad: 50 }] },
     { codigo: '1.3.1', total: 25, partes: [{ reporteId: 3, cantidad: 25 }] },
     { codigo: '1.3.2', total: null, partes: [] },
-    { codigo: '5.10', total: 1, partes: [{ reporteId: 6, cantidad: 1 }] },
+    { codigo: '5.10', total: 2, partes: [{ reporteId: 6, cantidad: 1 }, { reporteId: 7, cantidad: 1 }] },
   ], ...cambios,
 });
 
