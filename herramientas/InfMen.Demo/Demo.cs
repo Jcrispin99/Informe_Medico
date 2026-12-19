@@ -8,7 +8,7 @@ using InfMen.Pruebas;
 
 namespace InfMen.Demo;
 
-/// <summary>El sistema completo con datos inventados, sin SQL Server. Todo se borra al cerrar.</summary>
+/// <summary>El sistema completo con datos inventados, sin PostgreSQL. Todo se borra al cerrar.</summary>
 internal static class Demo
 {
     private const int Puerto = 5080;

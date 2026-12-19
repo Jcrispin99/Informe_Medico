@@ -15,14 +15,20 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace InfMen.Pruebas;
 
-/// <summary>La API completa, con una base SQLite propia de cada instancia: en memoria o, si se indica, en un archivo.</summary>
+/// <summary>
+/// La API completa, con una base SQLite propia de cada instancia: en memoria o, si se indica, en un archivo.
+/// Con la variable INFMEN_PRUEBAS_POSTGRES, cada instancia crea y borra su base en ese PostgreSQL. Lo usa probar-con-postgres.sh.
+/// </summary>
 public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Clave = "clave-de-prueba-123";
     public static readonly AdminInicial Admin = new("Admin", "admin@infmen.test", Clave);
 
     private static readonly CifradorDeClaves Cifrador = new();
+    private static readonly string? Servidor = Environment.GetEnvironmentVariable("INFMEN_PRUEBAS_POSTGRES");
     private readonly SqliteConnection _conexion = new("Data Source=:memory:");
+    private readonly string _base = $"prueba_{Guid.NewGuid():N}";
+    private bool _cerrada;
 
     /// <summary>Para atender varios pedidos a la vez, como en la demostración: la base en memoria usa una sola conexión.</summary>
     public string? Archivo { get; init; }
@@ -35,10 +41,17 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         {
             servicios.RemoveAll<IDbContextOptionsConfiguration<InfMenDb>>();
             servicios.RemoveAll<DbContextOptions<InfMenDb>>();
-            servicios.AddDbContext<InfMenDb>(o => _ = Archivo is null ? o.UseSqlite(_conexion) : o.UseSqlite($"Data Source={Archivo}"));
+            servicios.AddDbContext<InfMenDb>(ElegirBase);
             // Cada prueba abre el mes cuando le toca.
             servicios.Remove(servicios.Single(s => s.ImplementationType == typeof(AperturaAutomatica)));
         });
+    }
+
+    private void ElegirBase(DbContextOptionsBuilder opciones)
+    {
+        if (Archivo is not null) opciones.UseSqlite($"Data Source={Archivo}");
+        else if (Servidor is not null) opciones.UseNpgsql($"{Servidor};Database={_base};Maximum Pool Size=10");
+        else opciones.UseSqlite(_conexion);
     }
 
     public async Task InitializeAsync()
@@ -85,8 +98,14 @@ public sealed class ApiDePrueba : WebApplicationFactory<Program>, IAsyncLifetime
         return cliente;
     }
 
-    async Task IAsyncLifetime.DisposeAsync()
+    /// <summary>xUnit la cierra por aquí; una prueba con «await using», por la de abajo.</summary>
+    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
+
+    public override async ValueTask DisposeAsync()
     {
+        if (_cerrada) return;
+        _cerrada = true;
+        await ConBase(db => db.Database.EnsureDeletedAsync());
         await base.DisposeAsync();
         await _conexion.DisposeAsync();
     }

@@ -1,10 +1,11 @@
 using InfMen.Api.Comun;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace InfMen.Pruebas;
 
-/// <summary>Los choques al guardar a la vez no se pueden provocar por la API con SQLite; con SQL Server los prueba el script.</summary>
+/// <summary>Los choques al guardar a la vez no se pueden provocar por la API con SQLite; con PostgreSQL los prueba el script.</summary>
 public sealed class ManejadorDeErroresPruebas
 {
     private sealed class Respuestas : IProblemDetailsService
@@ -38,8 +39,19 @@ public sealed class ManejadorDeErroresPruebas
     }
 
     [Fact]
+    public async Task Dos_que_crean_lo_mismo_a_la_vez_reciben_que_ya_existe()
+    {
+        Assert.True(await Manejar(AlGuardar(PostgresErrorCodes.UniqueViolation)));
+        Assert.Equal(409, _http.Response.StatusCode);
+        Assert.Contains("Ya existe", _respuestas.Ultima!.ProblemDetails.Title);
+    }
+
+    private static DbUpdateException AlGuardar(string codigo) => new("", new PostgresException("", "ERROR", "ERROR", codigo));
+
+    [Fact]
     public async Task Un_error_desconocido_no_se_disfraza()
     {
+        Assert.False(await Manejar(AlGuardar(PostgresErrorCodes.NotNullViolation)));
         Assert.False(await Manejar(new DbUpdateException("otro problema")));
         Assert.False(await Manejar(new InvalidOperationException()));
         Assert.Null(_respuestas.Ultima);

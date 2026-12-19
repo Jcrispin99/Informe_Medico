@@ -64,7 +64,7 @@ public sealed class SitioWebPruebas : IClassFixture<ApiDePrueba>, IDisposable
         if (estado == HttpStatusCode.MovedPermanently) Assert.EndsWith("/informes-medicos/", respuesta.Headers.Location?.ToString());
     }
 
-    /// <summary>Hace lo mismo que IIS con una aplicación dentro de un sitio: separa la carpeta del resto de la dirección.</summary>
+    /// <summary>Hace lo mismo que un servidor web con una aplicación dentro de una carpeta: separa la carpeta del resto de la dirección.</summary>
     private sealed class EnCarpeta : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> siguiente) => app =>

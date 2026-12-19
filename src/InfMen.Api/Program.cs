@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<InfMenDb>(o => o.UseSqlServer(
+builder.Services.AddDbContext<InfMenDb>(o => o.UseNpgsql(
     builder.Configuration.GetConnectionString("InfMen")
     ?? throw new InvalidOperationException("Falta ConnectionStrings:InfMen. Ver README.md.")));
 builder.Services.AddSesion();

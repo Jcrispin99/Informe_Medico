@@ -1,16 +1,13 @@
 using InfMen.Dominio.Comun;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace InfMen.Api.Comun;
 
 /// <summary>Convierte los errores esperables en una respuesta clara. Los demás siguen como error 500, sin detalles.</summary>
 public sealed class ManejadorDeErrores(IProblemDetailsService problemas) : IExceptionHandler
 {
-    private const int RepetidoEnIndice = 2601;
-    private const int RepetidoEnClave = 2627;
-
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception error, CancellationToken cancelacion)
     {
         if (Traducir(error) is not var (estado, mensaje)) return false;
@@ -33,7 +30,7 @@ public sealed class ManejadorDeErrores(IProblemDetailsService problemas) : IExce
     {
         if (error is DbUpdateConcurrencyException)
             return (StatusCodes.Status409Conflict, "Otra persona cambió estos datos al mismo tiempo. Vuelve a cargarlos e inténtalo de nuevo.");
-        return error.InnerException is SqlException { Number: RepetidoEnIndice or RepetidoEnClave }
+        return error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
             ? (StatusCodes.Status409Conflict, "Ya existe un registro con esos datos.")
             : null;
     }

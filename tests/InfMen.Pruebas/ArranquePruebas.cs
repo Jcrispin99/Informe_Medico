@@ -43,7 +43,7 @@ public sealed class ArranquePruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         await using var propia = new ApiDePrueba();
         await propia.InitializeAsync();
         var conSesion = await propia.ClienteDe(ApiDePrueba.Admin.Correo);
-        await propia.ConBase(db => db.Database.ExecuteSqlRawAsync("DROP TABLE Usuarios"));
+        await propia.ConBase(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Usuarios\" RENAME TO \"Otra\""));
 
         await EsErrorSinDetalles(await propia.CreateClient().PostAsJsonAsync("/api/sesion", new { correo = "a@infmen.test", clave = "x" }));
         await EsErrorSinDetalles(await conSesion.GetAsync("/api/sesion"));
@@ -59,7 +59,7 @@ public sealed class ArranquePruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     [Fact]
     public void Las_migraciones_estan_al_dia_con_el_modelo()
     {
-        using var db = new InfMenDb(new DbContextOptionsBuilder<InfMenDb>().UseSqlServer("Server=no-se-conecta").Options);
+        using var db = new InfMenDb(new DbContextOptionsBuilder<InfMenDb>().UseNpgsql("Host=no-se-conecta").Options);
         Assert.False(db.Database.HasPendingModelChanges(), "Falta generar una migración.");
     }
 }
