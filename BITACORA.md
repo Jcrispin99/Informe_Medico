@@ -2,6 +2,36 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-19 · En el VPS, con PostgreSQL
+
+Lo pidió el dueño del proyecto: tenerlo solo en su VPS, con el PostgreSQL que ya estaba ahí, y subirlo desde GitHub.
+
+| Qué | Por qué |
+|---|---|
+| PostgreSQL en lugar de SQL Server, con una sola migración inicial | Ya está en el VPS. SQL Server habría pedido otro motor y más memoria de la que sobra |
+| La base se crea en español | Si no, la Ñ y las tildes salen fuera de orden. No se puede cambiar después |
+| Se compila en la computadora de quien publica, no en el servidor | El VPS tiene un solo procesador y lo comparten otros sitios |
+| `preparar-vps.sh`, una vez, y `publicar-vps.sh`, con cada versión | Publicar respalda la base, la actualiza y vuelve a la versión anterior si la nueva no responde |
+| InfMen corre con una cuenta propia, sin clave, y un tope de 600 MB | Si falla o crece, no afecta a los otros sitios |
+| nginx limita los intentos de entrar a unos 10 por minuto por visita, y a 60 entre todas | Está en internet. La pantalla dice «Demasiados intentos» |
+| La dirección principal lleva guion, y la de guion bajo lleva a ella | El guion bajo no es válido en un nombre de sitio y algunos navegadores lo rechazan |
+| Salen los scripts de Windows y la tabla `Explicaciones` | Ya no se usan. Los scripts siguen en el historial de git |
+
+**A tener en cuenta**
+
+- La base del VPS empezó vacía, con un solo administrador. Los datos del servidor Windows no se pasaron.
+- El respaldo se hace al publicar, en el mismo servidor. Falta uno diario y fuera de él.
+- Cloudflare dice quién es cada visita. Quien llegue al servidor sin pasar por Cloudflare puede fingirlo; a esa persona la frena solo el tope de 60 entre todas.
+
+**Cómo se comprobó**
+
+- 194 pruebas de la API en SQLite y las mismas en PostgreSQL 16. Con un puerto equivocado fallan, así que de verdad lo usan. 231 de las pantallas.
+- Mutaciones en lo que cambió de la API: ninguna de 97 sobrevive. En `api.ts` sobrevive una, de una línea anterior.
+- `herramientas/probar-con-postgres.sh` completo: 33 comprobaciones, ahora con el orden alfabético en español.
+- En el VPS: entrar con clave buena y mala, los 71 indicadores, que los `PUT` pasan, el corte por demasiados intentos y HTTPS en las dos direcciones. En un navegador, la entrada carga sin errores.
+- También en el VPS: publicar dos veces, una versión rota a propósito, que dejó puesta la anterior, y un respaldo restaurado en una base aparte. Los otros 15 sitios responden igual que antes.
+- La copia local pasó de SQL Server a PostgreSQL. Las 12 tablas se compararon fila por fila y son iguales.
+
 ## 2026-12-19 · Pie de página con derechos y autoría
 
 Lo pidió el dueño del proyecto: «Todos los derechos reservados» y quién lo desarrolló.
