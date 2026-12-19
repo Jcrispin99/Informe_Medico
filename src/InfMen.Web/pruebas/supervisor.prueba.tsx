@@ -21,6 +21,24 @@ describe('el inicio del supervisor', () => {
     expect(screen.queryByRole('button', { name: /^Abrir/ })).toBeNull();
   });
 
+  test('dos órdenes de una empresa van por separado, y se abre solo la que se toca', async () => {
+    entrarComo('Supervisor');
+    const [minera] = tablero().reportes;
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [minera!, { ...minera!, id: 6, ordenNumero: 'OS-16', estado: 'Abierto', entregas: [avance(), { ...LUIS, estado: 'Borrador' }] }] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/OS-15/));
+    expect(screen.getAllByRole('button', { name: /Minera/ }).map((b) => [b.textContent, b.getAttribute('aria-expanded')])).toEqual([
+      ['Minera Ejemplo S.A.C.Orden OS-15Por revisar', 'true'], ['Minera Ejemplo S.A.C.Orden OS-16Espera a un médico', 'false'],
+    ]);
+  });
+
+  test('se puede abrir el mes aunque a otra empresa le falte su orden', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 8, razonSocial: 'Agrícola Norte', ordenNumero: 'OS-40', motivo: 'Falta abrir el mes.' }, { id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    render(<App />);
+    expect(await empresa('Abrir noviembre')).toBeVisible();
+  });
+
   test('una empresa sin orden explica por qué no tiene reporte', async () => {
     entrarComo('Supervisor');
     servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
@@ -132,6 +150,7 @@ describe('el inicio del supervisor', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Ver octubre' }));
     expect(await screen.findByText('octubre de 2026')).toBeVisible();
     expect(location.hash).toBe('#/mes/2026-10');
+    await waitFor(() => expect(screen.queryByText('122 en noviembre')).toBeNull());
     await userEvent.click(screen.getByRole('link', { name: 'Ver noviembre' }));
     await userEvent.click(await screen.findByRole('link', { name: 'Ver diciembre' }));
     expect(await screen.findByText('diciembre de 2026')).toBeVisible();
@@ -166,9 +185,9 @@ describe('el inicio del supervisor', () => {
 describe('el inicio, por empresa', () => {
   const [minera, pesquera, textiles] = tablero().reportes as [ReporteResumen, ReporteResumen, ReporteResumen];
   const otraOrden = (cambios: Partial<ReporteResumen>): ReporteResumen => ({ ...minera, id: 6, ordenNumero: 'OS-16', ...cambios });
-  const abrir = async (datos: Partial<DatosDelMes> = {}, rutas = {}) => {
+  const abrir = async (datos: Partial<DatosDelMes> = {}, rutas = {}, direccion = '/mes/2026-11/empresas') => {
     entrarComo('Supervisor');
-    location.hash = '/mes/2026-11/empresas';
+    location.hash = direccion;
     const pedidos = servidor({ ...API, 'GET reportes?mes=2026-11': tablero(datos), ...rutas });
     render(<App />);
     await screen.findByRole('heading', { level: 1 });
@@ -197,6 +216,18 @@ describe('el inicio, por empresa', () => {
     await abrir({ reportes: [minera, otraOrden({ estado: 'Cerrado' }), pesquera, textiles, { ...textiles, id: 9, ordenNumero: 'OS-31' }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] });
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.2 órdenes1 orden por revisar', 'Pesquera Bahía AzulOrden OS-20Espera a 2 médicos', 'Textiles del Centro2 órdenesCerrada', 'Servicios LimaSin orden']);
     expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/3');
+  });
+
+  test('si esperan varias empresas, dice cuántas', async () => {
+    await abrir({ reportes: [minera, otraOrden({}), { ...pesquera, estado: 'EnRevision' }] });
+    expect(screen.getByRole('heading', { name: '2 empresas esperan tu revisión' })).toBeVisible();
+  });
+
+  test.each(['/mes/2026-11', '/mes/2026-11/empresas'])('en %s se abre solo la empresa que se toca', async (direccion) => {
+    const sinOrden = (id: number, razonSocial: string) => ({ id, razonSocial, ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' });
+    await abrir({ reportes: [], sinReporte: [sinOrden(8, 'Agrícola Norte'), sinOrden(9, 'Servicios Lima')] }, {}, direccion);
+    await userEvent.click(boton(/Servicios Lima/));
+    expect(screen.getAllByRole('button', { expanded: true }).map((b) => b.textContent)).toEqual(['Servicios LimaSin orden']);
   });
 
   test.each<[string, ReporteResumen[], string[], string]>([
@@ -267,6 +298,12 @@ describe('la suma de una empresa', () => {
     expect(filas()[0]).toEqual(['Indicador', 'Total']);
   });
 
+  test('una sección que ese mes no se llenaba no aparece', async () => {
+    await abrir(suma({ indicadores: suma().indicadores.filter((l) => l.codigo !== '5.10') }));
+    const secciones = within(await screen.findByRole('navigation', { name: 'Secciones' })).getAllByRole('button').map((b) => b.textContent);
+    expect(secciones).toEqual([expect.stringContaining('Datos generales'), expect.stringContaining('Exámenes médicos')]);
+  });
+
   test('si no hay reportes ese mes, lo dice', async () => {
     entrarComo('Supervisor');
     location.hash = '/empresa/1/2001-01';
@@ -322,10 +359,11 @@ describe('el reporte sumado', () => {
     await userEvent.click(seccion(/Exámenes/));
     expect(filas().slice(1)).toEqual([['Cesados', '10', '15', '25'], ['Programados', '—', '—', '—']]);
     expect(seccion(/Exámenes/)).toHaveTextContent('Falta 1');
+    expect(seccion(/Datos generales/)).not.toHaveTextContent('Falta');
     await userEvent.click(seccion(/Capacitaciones/));
     expect(filas()[1]?.[0]).toBe('Otros temasLuis Soto: «Señalización»');
     expect(screen.getByText('66.7 %')).toBeVisible();
-    expect(screen.getByText('Total de días').nextSibling).toHaveTextContent('—');
+    expect(screen.getByText('Total de días').nextSibling).toHaveTextContent(/^—$/);
     expect(screen.getByText('Por revisar, orden OS-15')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ver la suma de la empresa' })).toHaveAttribute('href', '#/empresa/1/2026-11');
   });
