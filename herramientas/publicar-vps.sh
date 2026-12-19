@@ -18,7 +18,7 @@ echo "== Compila $version"
 dotnet publish "$carpeta/codigo/src/InfMen.Api" -c Release -r linux-x64 --self-contained -o "$carpeta/$version" -v quiet --nologo
 
 echo "== Sube"
-COPYFILE_DISABLE=1 tar -C "$carpeta/$version" -czf - . | ssh "$servidor" "set -e
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$carpeta/$version" -czf - . | ssh "$servidor" "set -e
   cd /opt/infmen/versiones
   rm -rf subiendo
   mkdir subiendo
