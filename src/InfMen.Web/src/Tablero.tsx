@@ -8,7 +8,7 @@ import { Esperando, Marco } from './Marco';
 import { OrdenesDelMes, type OrdenPorVer } from './OrdenesDelMes';
 import { Revision } from './Revision';
 import { useSesion } from './sesion';
-import type { EmpresaBreve, ExamenesDelMes, Reporte, ReporteResumen, Tablero as DatosDelMes } from './tipos';
+import type { EmpresaBreve, ExamenesDelMes, QueFalta, Reporte, ReporteResumen, Tablero as DatosDelMes } from './tipos';
 import { mensajeDe, useDatos } from './useDatos';
 
 /** Una orden o, en la otra vista, una empresa con todas las suyas. Sin órdenes, la empresa no tiene ninguna ese mes. */
@@ -22,13 +22,14 @@ function comoVa({ estado, entregas }: ReporteResumen): { tono: Tono; texto: stri
   return { tono: 'espera', texto: esperan === 1 ? 'Espera a un médico' : `Espera a ${esperan} médicos` };
 }
 
+const FALTA: Record<QueFalta, string> = { Orden: 'Sin orden', Titular: 'Sin titular', Abrir: 'Falta abrir' };
+
 function porOrden({ reportes, sinReporte }: DatosDelMes): Renglon[] {
   return [
     ...reportes.map((r): Renglon => { const va = comoVa(r); return { id: `reporte-${r.id}`, empresa: r.empresa, ...va, ordenes: [{ numero: r.ordenNumero, texto: va.texto, reporteId: r.id }] }; }),
-    ...sinReporte.map(({ id, razonSocial, ordenNumero, motivo }): Renglon => {
-      const texto = ordenNumero === null ? 'Sin orden' : 'Falta abrir';
-      return { id: `${id}-${ordenNumero}`, empresa: { id, razonSocial }, tono: 'apagado', texto, motivo, ordenes: ordenNumero === null ? [] : [{ numero: ordenNumero, texto }] };
-    }),
+    ...sinReporte.map(({ id, razonSocial, ordenNumero, falta, motivo }): Renglon => ({
+      id: `${id}-${ordenNumero}`, empresa: { id, razonSocial }, tono: 'apagado', texto: FALTA[falta], motivo, ordenes: ordenNumero === null ? [] : [{ numero: ordenNumero, texto: FALTA[falta] }],
+    })),
   ];
 }
 
@@ -71,7 +72,7 @@ export function Tablero({ mes, vista }: { mes: string; vista: Vista }) {
   const ordenes = porOrden(datos);
   const lista = vista === 'orden' ? ordenes : porEmpresa(ordenes);
   const con = (tono: Tono) => lista.filter((r) => r.tono === tono).length;
-  const faltaAbrir = datos.sinReporte.some((s) => s.ordenNumero !== null);
+  const faltaAbrir = datos.sinReporte.some((s) => s.falta === 'Abrir');
   const alternar = (id: string) => setElegida((actual) => (actual === id ? null : id));
   const abrir = () => api.mandar<DatosDelMes>('POST', 'reportes/abrir', { mes: datos.mes }).then(poner, (e: unknown) => setFalloAlAbrir(mensajeDe(e)));
 

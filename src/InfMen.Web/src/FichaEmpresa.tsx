@@ -31,12 +31,13 @@ export type Cambiar = (metodo: Metodo, ruta: string, datos?: unknown) => Promise
 
 function partesDe({ activa, tieneLogo, medicos, ordenes }: Empresa) {
   const conMedico = medicos.some((m) => m.medico.activo && vigente(m.desde, m.hasta));
-  const conOrden = ordenes.some((o) => vigente(o.fechaContratacion, o.fechaFin));
+  const vigentes = ordenes.filter((o) => vigente(o.fechaContratacion, o.fechaFin));
+  const conOrden = vigentes.length > 0 && vigentes.every((o) => o.titular);
   return [
     { nombre: 'Datos', icono: EDIFICIO, lista: activa, nota: activa ? 'Listo' : 'Desactivada', atento: !activa },
     { nombre: 'Logo', icono: IMAGEN, lista: tieneLogo, nota: tieneLogo ? 'Listo' : 'Sin logo', atento: false },
+    { nombre: 'Órdenes de servicio', icono: DOCUMENTO, lista: conOrden, nota: conOrden ? 'Listo' : vigentes.length ? 'Falta un titular' : 'Ninguna vigente', atento: !conOrden },
     { nombre: 'Médicos', icono: ESTETOSCOPIO, lista: conMedico, nota: conMedico ? 'Listo' : 'Ninguno hoy', atento: !conMedico },
-    { nombre: 'Órdenes de servicio', icono: DOCUMENTO, lista: conOrden, nota: conOrden ? 'Listo' : 'Ninguna vigente', atento: !conOrden },
   ];
 }
 
@@ -78,8 +79,8 @@ function Ficha({ empresa, medicos, alCambiar, alCrearMedico }: { empresa: Empres
       <h1>{partes[paso]?.nombre}</h1>
       {paso === 0 && <DatosDeEmpresa empresa={empresa} cambiar={cambiar} />}
       {paso === 1 && <PonerLogo subir={subir} />}
-      {paso === 2 && <MedicosDeEmpresa empresa={empresa} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />}
-      {paso === 3 && <OrdenesDeEmpresa empresa={empresa} cambiar={cambiar} />}
+      {paso === 2 && <OrdenesDeEmpresa empresa={empresa} cambiar={cambiar} />}
+      {paso === 3 && <MedicosDeEmpresa empresa={empresa} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />}
     </Marco>
   );
 }

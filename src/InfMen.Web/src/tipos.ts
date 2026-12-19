@@ -12,10 +12,11 @@ export interface Seccion { numero: number; nombre: string; indicadores: Indicado
 
 export interface Medico { id: number; nombre: string; activo: boolean }
 export interface EmpresaResumen {
-  id: number; ruc: string; razonSocial: string; nombreComercial: string | null; activa: boolean; tieneLogo: boolean; ordenesVigentes: { numero: string; titular: string }[];
+  id: number; ruc: string; razonSocial: string; nombreComercial: string | null; activa: boolean; tieneLogo: boolean; ordenesVigentes: { numero: string; titular: string | null }[];
 }
-export interface Orden { id: number; numero: string; fechaContratacion: string; fechaFin: string | null; titular: Medico }
-export interface Asignacion { id: number; medico: Medico; desde: string | null; hasta: string | null }
+export interface Orden { id: number; numero: string; fechaContratacion: string; fechaFin: string | null; titular: Medico | null }
+/** Sin órdenes, las atiende todas. */
+export interface Asignacion { id: number; medico: Medico; desde: string | null; hasta: string | null; ordenes: number[] }
 export interface Empresa {
   id: number; ruc: string; razonSocial: string; nombreComercial: string | null; direccion: string | null; correo: string | null; telefono: string | null; contacto: string | null;
   activa: boolean; tieneLogo: boolean; ordenes: Orden[]; medicos: Asignacion[];
@@ -38,8 +39,9 @@ export interface Avance {
   llenos: number; total: number; enviadaEl: string | null; observacion: string | null;
 }
 export interface ReporteResumen { id: number; empresa: EmpresaBreve; ordenNumero: string; estado: EstadoReporte; entregas: Avance[] }
-/** Una orden sin abrir o, sin número, una empresa que no tiene orden ese mes. */
-export interface EmpresaSinReporte { id: number; razonSocial: string; ordenNumero: string | null; motivo: string }
+export type QueFalta = 'Orden' | 'Titular' | 'Abrir';
+/** Una orden sin reporte o, sin número, una empresa que no tiene orden ese mes. */
+export interface EmpresaSinReporte { id: number; razonSocial: string; ordenNumero: string | null; falta: QueFalta; motivo: string }
 export interface Tablero { mes: string; limite: string; reportes: ReporteResumen[]; sinReporte: EmpresaSinReporte[] }
 export interface ExamenesDelMes { mes: string; total: number | null }
 

@@ -56,7 +56,7 @@ describe('moverse por la administración', () => {
   });
 
   test.each<Rol>(['Administrador', 'Supervisor'])('desde el mes, %s llega a la ficha de una empresa sin orden', async (rol) => {
-    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
+    await abrir('/', { 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] }) }, rol);
     await pulsar(/Servicios Lima/);
     expect(screen.getByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
   });
@@ -70,14 +70,14 @@ describe('moverse por la administración', () => {
 describe('las empresas', () => {
   test('la lista dice a cuáles les falta la orden y abre la ficha', async () => {
     await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenesVigentes: [] }), enLista({ id: 3, razonSocial: 'Textiles', activa: false, ordenesVigentes: [] })], 'GET empresas/2': empresa({ id: 2, razonSocial: 'Pesquera' }), 'GET medicos': MEDICOS });
-    expect(screen.getByRole('heading', { name: '1 empresa no tiene orden vigente' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '1 empresa no está lista' })).toBeVisible();
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.RUC 20123456786, orden OS-15, titular Ana RuizLista', 'PesqueraRUC 20123456786Sin orden vigente', 'TextilesRUC 20123456786Desactivada']);
     expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/2');
     await pulsar(/Pesquera/);
     expect(await screen.findByText(/^Pesquera, RUC/)).toBeVisible();
   });
 
-  test.each([[[], 'Todavía no hay empresas'], [[enLista()], 'Todas las empresas tienen su orden vigente'], [[enLista({ ordenesVigentes: [] }), enLista({ id: 2, ordenesVigentes: [] })], '2 empresas no tienen orden vigente']])('el título resume la lista', async (lista, titulo) => {
+  test.each([[[], 'Todavía no hay empresas'], [[enLista()], 'Todas las empresas están listas'], [[enLista({ ordenesVigentes: [] }), enLista({ id: 2, ordenesVigentes: [{ numero: 'OS-15', titular: null }] })], '2 empresas no están listas']])('el título resume la lista', async (lista, titulo) => {
     await abrir('/empresas', { 'GET empresas': lista });
     expect(screen.getByRole('heading', { name: titulo })).toBeVisible();
   });
@@ -87,13 +87,20 @@ describe('las empresas', () => {
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.RUC 20123456786, orden OS-15, titular Ana Ruiz, orden OS-16, titular Luis SotoLista']);
   });
 
+  test('la lista dice a qué empresa le falta elegir un titular, y no la cuenta como lista', async () => {
+    await abrir('/empresas', { 'GET empresas': [enLista(), enLista({ id: 2, razonSocial: 'Pesquera', ordenesVigentes: [{ numero: 'OS-15', titular: 'Ana Ruiz' }, { numero: 'OS-16', titular: null }] })] });
+    expect(filas()[1]).toBe('PesqueraRUC 20123456786, orden OS-15, titular Ana Ruiz, orden OS-16, sin titularFalta un titular');
+    expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/2');
+    expect(screen.getByRole('heading', { name: '1 empresa no está lista' })).toBeVisible();
+  });
+
   test('agregar una empresa lleva a su ficha, en lo primero que le falta', async () => {
     const nueva = empresa({ medicos: [], ordenes: [] });
     const pedidos = await abrir('/empresas/nueva', { 'POST empresas': nueva, 'GET empresas/1': nueva, 'GET medicos': MEDICOS });
     await escribir('RUC', ' 20123456786 ');
     await escribir('Razón social', 'Minera Ejemplo S.A.C.');
     await pulsar('Agregar la empresa');
-    expect(await screen.findByRole('heading', { name: 'Médicos' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Órdenes de servicio' })).toBeVisible();
     expect(location.hash).toBe('#/empresas/1');
     expect(pedidos).toEqual([['POST empresas', { ruc: '20123456786', razonSocial: 'Minera Ejemplo S.A.C.', nombreComercial: null, direccion: null, correo: null, telefono: null, contacto: null }]]);
   });
@@ -110,6 +117,8 @@ describe('las empresas', () => {
 });
 
 describe('la ficha de una empresa', () => {
+  const partes = () => within(screen.getByRole('navigation', { name: 'Partes de la ficha' })).getAllByRole('button').map((b) => b.textContent);
+
   test('una empresa completa abre en sus datos, y se corrigen', async () => {
     const pedidos = await abrirFicha(undefined, { 'PUT empresas/1': empresa({ telefono: '999' }) });
     expect(screen.getByRole('heading', { name: 'Datos' })).toBeVisible();
@@ -133,9 +142,22 @@ describe('la ficha de una empresa', () => {
   });
 
   test('el índice dice qué falta', async () => {
-    await abrirFicha(empresa({ ordenes: [], medicos: [{ id: 50, medico: LUIS, desde: '2020-01-01', hasta: '2020-12-31' }] }));
-    expect(within(screen.getByRole('navigation', { name: 'Partes de la ficha' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['DatosListo', 'LogoSin logo', 'MédicosNinguno hoy', 'Órdenes de servicioNinguna vigente']);
-    expect(screen.getByRole('heading', { name: 'Médicos' })).toBeVisible();
+    await abrirFicha(empresa({ ordenes: [], medicos: [{ id: 50, medico: LUIS, desde: '2020-01-01', hasta: '2020-12-31', ordenes: [] }] }));
+    expect(partes()).toEqual(['DatosListo', 'LogoSin logo', 'Órdenes de servicioNinguna vigente', 'MédicosNinguno hoy']);
+    expect(screen.getByRole('heading', { name: 'Órdenes de servicio' })).toBeVisible();
+  });
+
+  test('una orden vigente sin titular todavía no está lista', async () => {
+    const [orden] = empresa().ordenes;
+    await abrirFicha(empresa({ ordenes: [orden!, { ...orden!, id: 61, numero: 'OS-16', titular: null }] }));
+    expect(partes()[2]).toBe('Órdenes de servicioFalta un titular');
+    expect(screen.getByRole('heading', { name: 'Órdenes de servicio' })).toBeVisible();
+  });
+
+  test('a una orden que ya terminó no se le pide titular', async () => {
+    const [orden] = empresa().ordenes;
+    await abrirFicha(empresa({ ordenes: [orden!, { ...orden!, id: 61, numero: 'OS-9', fechaContratacion: '2020-01-01', fechaFin: '2020-12-31', titular: null }] }));
+    expect(partes()[2]).toBe('Órdenes de servicioListo');
   });
 
   test('sube el logo y muestra el nuevo, no el que ya tenía', async () => {
@@ -180,7 +202,7 @@ describe('los médicos de una empresa', () => {
     await escribir('Atiende desde (opcional)', '2026-01-01');
     await pulsar('Asignar');
     expect(await screen.findByText('Desde el 1 de enero de 2026')).toBeVisible();
-    expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: '2026-01-01', hasta: null }]]);
+    expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: '2026-01-01', hasta: null, ordenes: [] }]]);
     expect(screen.queryByLabelText('Médico')).toBeNull();
   });
 
@@ -191,7 +213,7 @@ describe('los médicos de una empresa', () => {
     await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Ana Ruiz');
     await pulsar('Asignar');
     expect(await screen.findByText('Sin límite de fechas')).toBeVisible();
-    expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: null, hasta: null }]]);
+    expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 20, desde: null, hasta: null, ordenes: [] }]]);
     expect(screen.getByRole('button', { name: /^Médicos ?Listo$/ })).toBeVisible();
   });
 
@@ -235,26 +257,74 @@ describe('los médicos de una empresa', () => {
     expect(boton('Crear un médico')).toBeVisible();
   });
 
+  const OS16 = { ...empresa().ordenes[0]!, id: 61, numero: 'OS-16' };
+  const [ANA_ASIGNADA] = empresa().medicos;
+  const marcadas = () => within(screen.getByRole('group', { name: 'Órdenes que atiende' })).getAllByRole('checkbox', { checked: true }).map((c) => c.closest('label')?.textContent);
+  const marcar = (orden: string) => userEvent.click(screen.getByRole('checkbox', { name: orden }));
+
+  test('un médico nuevo atiende todas las órdenes, o solo las que se marquen', async () => {
+    const pedidos = await enMedicos(empresa({ ordenes: [empresa().ordenes[0]!, OS16] }), { 'POST empresas/1/medicos': empresa() });
+    await pulsar('Asignar un médico');
+    expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
+    await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Luis Soto');
+    await marcar('OS-15');
+    await marcar('OS-16');
+    expect(marcadas()).toEqual(['OS-15', 'OS-16']);
+    await marcar('OS-15');
+    expect(marcadas()).toEqual(['OS-16']);
+    await pulsar('Asignar');
+    await waitFor(() => expect(pedidos).toEqual([['POST empresas/1/medicos', { medicoId: 21, desde: null, hasta: null, ordenes: [61] }]]));
+  });
+
+  test('sin ninguna orden marcada vuelve a atender todas, y «Todas» quita las demás', async () => {
+    const pedidos = await enMedicos(empresa({ ordenes: [empresa().ordenes[0]!, OS16], medicos: [{ ...ANA_ASIGNADA!, ordenes: [60] }] }), { 'PUT empresas/1/medicos/50': empresa() });
+    await pulsar('Cambiar fechas y órdenes de Ana Ruiz');
+    expect(marcadas()).toEqual(['OS-15']);
+    await marcar('OS-15');
+    expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
+    await marcar('OS-16');
+    await marcar('OS-15');
+    await marcar('Todas, también las que se agreguen después');
+    expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
+    await marcar('Todas, también las que se agreguen después');
+    expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
+    await pulsar('Guardar los cambios');
+    await waitFor(() => expect(pedidos).toEqual([['PUT empresas/1/medicos/50', { medicoId: 20, desde: '2026-01-01', hasta: null, ordenes: [] }]]));
+  });
+
+  test('cada renglón dice qué órdenes atiende', async () => {
+    await enMedicos(empresa({ ordenes: [empresa().ordenes[0]!, OS16, { ...OS16, id: 62, numero: 'OS-17' }], medicos: [ANA_ASIGNADA!, { id: 51, medico: LUIS, desde: null, hasta: null, ordenes: [62, 60] }] }));
+    expect(screen.getByText('Ana Ruiz').parentElement).toHaveTextContent(/Todas las órdenes$/);
+    expect(screen.getByText('Luis Soto').parentElement).toHaveTextContent(/Solo OS-15, OS-17$/);
+  });
+
+  test('sin órdenes todavía, no pregunta cuáles atiende', async () => {
+    await enMedicos(empresa({ ordenes: [] }));
+    expect(screen.getByText('Ana Ruiz').parentElement).not.toHaveTextContent('órdenes');
+    await pulsar('Asignar un médico');
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
   test('cambia las fechas', async () => {
-    const pedidos = await enMedicos(undefined, { 'PUT empresas/1/medicos/50': empresa({ medicos: [{ id: 50, medico: LUIS, desde: '2026-01-01', hasta: '2026-12-31' }] }) });
-    await pulsar('Cambiar las fechas de Ana Ruiz');
+    const pedidos = await enMedicos(undefined, { 'PUT empresas/1/medicos/50': empresa({ medicos: [{ id: 50, medico: LUIS, desde: '2026-01-01', hasta: '2026-12-31', ordenes: [] }] }) });
+    await pulsar('Cambiar fechas y órdenes de Ana Ruiz');
     expect(screen.getByLabelText('Atiende desde (opcional)')).toHaveValue('2026-01-01');
     await escribir('Hasta (opcional)', '2026-12-31');
-    await pulsar('Guardar las fechas');
+    await pulsar('Guardar los cambios');
     expect(await screen.findByText('Del 1 de enero de 2026 al 31 de diciembre de 2026')).toBeVisible();
-    expect(pedidos).toEqual([['PUT empresas/1/medicos/50', { medicoId: 20, desde: '2026-01-01', hasta: '2026-12-31' }]]);
-    expect(screen.queryByRole('button', { name: 'Guardar las fechas' })).toBeNull();
-    await pulsar('Cambiar las fechas de Luis Soto');
+    expect(pedidos).toEqual([['PUT empresas/1/medicos/50', { medicoId: 20, desde: '2026-01-01', hasta: '2026-12-31', ordenes: [] }]]);
+    expect(screen.queryByRole('button', { name: 'Guardar los cambios' })).toBeNull();
+    await pulsar('Cambiar fechas y órdenes de Luis Soto');
     expect(screen.getByLabelText('Hasta (opcional)')).toHaveValue('2026-12-31');
   });
 
   test('avisa quién ya no tiene acceso', async () => {
-    await enMedicos(empresa({ medicos: [...empresa().medicos, { id: 51, medico: { ...LUIS, activo: false }, desde: '2026-01-01', hasta: null }] }));
+    await enMedicos(empresa({ medicos: [...empresa().medicos, { id: 51, medico: { ...LUIS, activo: false }, desde: '2026-01-01', hasta: null, ordenes: [] }] }));
     expect(filas().filter((f) => f?.includes('Desde el'))).toEqual([expect.stringMatching(/^Ana RuizDesde/), expect.stringMatching(/^Luis Soto, sin accesoDesde/)]);
   });
 
   test('quita a un médico asignado por error', async () => {
-    const otro = { id: 51, medico: LUIS, desde: '2026-01-01', hasta: null };
+    const otro = { id: 51, medico: LUIS, desde: '2026-01-01', hasta: null, ordenes: [] };
     const pedidos = await enMedicos(empresa({ medicos: [...empresa().medicos, otro] }), { 'DELETE empresas/1/medicos/51': empresa() });
     expect(screen.queryByText(/Si dejó de atender/)).toBeNull();
     await pulsar('Quitar a Luis Soto');
@@ -264,7 +334,7 @@ describe('los médicos de una empresa', () => {
   });
 
   test('quitar pide confirmar, y si la regla lo impide dice por qué', async () => {
-    const pedidos = await enMedicos(undefined, { 'DELETE empresas/1/medicos/50': new Rechazo(400, 'El médico titular de la orden OS-15 debe estar asignado.') });
+    const pedidos = await enMedicos(undefined, { 'DELETE empresas/1/medicos/50': new Rechazo(400, 'El médico titular de la orden OS-15 debe estar asignado a ella.') });
     await pulsar('Quitar a Ana Ruiz');
     expect(screen.getByText(/Si dejó de atender/)).toBeVisible();
     await pulsar('Cancelar');
@@ -277,16 +347,17 @@ describe('los médicos de una empresa', () => {
 });
 
 describe('las órdenes de servicio', () => {
+  const titulares = () => within(screen.getByLabelText('Médico titular (opcional)')).getAllByRole('option').map((o) => o.textContent);
   const enOrdenes = async (datos?: Empresa, rutas = {}) => { const pedidos = await abrirFicha(datos, rutas); await pulsar(/^Órdenes/); return pedidos; };
 
   test('agrega una orden con su titular, elegido entre los médicos de la empresa', async () => {
-    const medicos = [...empresa().medicos, { id: 51, medico: LUIS, desde: '2026-01-01', hasta: null }, { id: 52, medico: LUIS, desde: '2025-01-01', hasta: '2025-12-31' }];
+    const medicos = [...empresa().medicos, { id: 51, medico: LUIS, desde: '2026-01-01', hasta: null, ordenes: [] }, { id: 52, medico: LUIS, desde: '2025-01-01', hasta: '2025-12-31', ordenes: [] }];
     const pedidos = await enOrdenes(empresa({ medicos, ordenes: [] }), { 'POST empresas/1/ordenes': empresa({ medicos }) });
     await pulsar('Agregar una orden');
-    expect(within(screen.getByLabelText('Médico titular')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Elige', 'Ana Ruiz', 'Luis Soto']);
+    expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz', 'Luis Soto']);
     await escribir('Número de orden', 'OS-15');
     await escribir('Fecha de contratación', '2026-01-01');
-    await userEvent.selectOptions(screen.getByLabelText('Médico titular'), 'Ana Ruiz');
+    await userEvent.selectOptions(screen.getByLabelText('Médico titular (opcional)'), 'Ana Ruiz');
     await pulsar('Guardar la orden');
     expect(await screen.findByText('OS-15')).toBeVisible();
     expect(pedidos).toEqual([['POST empresas/1/ordenes', { numero: 'OS-15', titularId: 20, fechaContratacion: '2026-01-01', fechaFin: null }]]);
@@ -295,17 +366,45 @@ describe('las órdenes de servicio', () => {
   test('cambia una orden', async () => {
     const pedidos = await enOrdenes(undefined, { 'PUT empresas/1/ordenes/60': empresa({ ordenes: [{ ...empresa().ordenes[0]!, fechaFin: '2026-12-31' }] }) });
     await pulsar('Cambiar la orden OS-15');
-    expect(screen.getByLabelText('Médico titular')).toHaveValue('20');
+    expect(screen.getByLabelText('Médico titular (opcional)')).toHaveValue('20');
     await escribir('Fecha de fin (opcional)', '2026-12-31');
     await pulsar('Guardar la orden');
     expect(await screen.findByText('Titular: Ana Ruiz. Del 1 de enero de 2026 al 31 de diciembre de 2026')).toBeVisible();
     expect(pedidos).toEqual([['PUT empresas/1/ordenes/60', { numero: 'OS-15', titularId: 20, fechaContratacion: '2026-01-01', fechaFin: '2026-12-31' }]]);
   });
 
-  test('sin médicos asignados no deja agregar una, y dice por qué', async () => {
-    await enOrdenes(empresa({ medicos: [], ordenes: [] }));
-    expect(screen.getByText(/Primero asigna un médico/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Agregar una orden' })).toBeNull();
+  test('se agrega una orden antes que los médicos, y queda sin titular', async () => {
+    const sinTitular = empresa({ medicos: [], ordenes: [{ ...empresa().ordenes[0]!, titular: null }] });
+    const pedidos = await enOrdenes(empresa({ medicos: [], ordenes: [] }), { 'POST empresas/1/ordenes': sinTitular });
+    await pulsar('Agregar una orden');
+    expect(screen.queryByLabelText(/Médico titular/)).toBeNull();
+    expect(screen.getByText(/Cuando asignes a sus médicos/)).toBeVisible();
+    await escribir('Número de orden', 'OS-15');
+    await escribir('Fecha de contratación', '2026-01-01');
+    await pulsar('Guardar la orden');
+    expect(await screen.findByText(/^Sin titular/)).toHaveTextContent('Sin titular: no abre su mes. Desde el 1 de enero de 2026');
+    expect(pedidos).toEqual([['POST empresas/1/ordenes', { numero: 'OS-15', titularId: null, fechaContratacion: '2026-01-01', fechaFin: null }]]);
+  });
+
+  test('con médicos, el titular se puede dejar para después o quitar', async () => {
+    const pedidos = await enOrdenes(undefined, { 'PUT empresas/1/ordenes/60': empresa() });
+    await pulsar('Cambiar la orden OS-15');
+    await userEvent.selectOptions(screen.getByLabelText('Médico titular (opcional)'), 'Todavía no');
+    await pulsar('Guardar la orden');
+    await waitFor(() => expect(pedidos).toEqual([['PUT empresas/1/ordenes/60', { numero: 'OS-15', titularId: null, fechaContratacion: '2026-01-01', fechaFin: null }]]));
+  });
+
+  test('de titular solo se puede elegir a quien atiende esa orden', async () => {
+    const [orden] = empresa().ordenes;
+    const medicos = [...empresa().medicos, { id: 51, medico: LUIS, desde: null, hasta: null, ordenes: [61] }];
+    await enOrdenes(empresa({ medicos, ordenes: [orden!, { ...orden!, id: 61, numero: 'OS-16' }] }));
+    await pulsar('Cambiar la orden OS-15');
+    expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz']);
+    await pulsar('Cambiar la orden OS-16');
+    expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz', 'Luis Soto']);
+    await pulsar('Cancelar');
+    await pulsar('Agregar una orden');
+    expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz']);
   });
 });
 

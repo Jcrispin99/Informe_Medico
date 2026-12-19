@@ -86,7 +86,7 @@ export const enLista = (cambios: Partial<EmpresaResumen> = {}): EmpresaResumen =
 });
 export const empresa = (cambios: Partial<Empresa> = {}): Empresa => ({
   id: 1, ruc: '20123456786', razonSocial: 'Minera Ejemplo S.A.C.', nombreComercial: null, direccion: 'Av. Uno 123', correo: null, telefono: null, contacto: null, activa: true, tieneLogo: false,
-  medicos: [{ id: 50, medico: ANA, desde: '2026-01-01', hasta: null }],
+  medicos: [{ id: 50, medico: ANA, desde: '2026-01-01', hasta: null, ordenes: [] }],
   ordenes: [{ id: 60, numero: 'OS-15', fechaContratacion: '2026-01-01', fechaFin: null, titular: ANA }], ...cambios,
 });
 export const cuenta = (cambios: Partial<Cuenta> = {}): Cuenta => ({ ...ANA, correo: 'ana@infmen.test', rol: 'Medico', colegiatura: 'CMP-1', ...cambios });

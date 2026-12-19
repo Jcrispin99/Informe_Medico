@@ -4,7 +4,7 @@ import { rango } from './fechas';
 import type { Cambiar } from './FichaEmpresa';
 import { type Entrada, Formulario } from './Formulario';
 import { useSesion } from './sesion';
-import type { Asignacion, Empresa, Medico } from './tipos';
+import type { Asignacion, Empresa, Medico, Orden } from './tipos';
 
 const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
   { nombre: 'desde', etiqueta: 'Atiende desde', tipo: 'date', opcional: true, valor: asignacion?.desde ?? null, ayuda: 'Déjalo vacío si atiende siempre.' },
@@ -13,23 +13,24 @@ const fechas = (asignacion?: Asignacion): Entrada<'desde' | 'hasta'>[] => [
 
 interface Datos { empresa: Empresa; medicos: Medico[]; cambiar: Cambiar; alCrearMedico: (medico: Medico) => void }
 
-/** Quién atiende a la empresa y, si hace falta, entre qué fechas. Cada mes se abre una entrega por cada médico que la atendió. */
+/** Quién atiende a la empresa y, si hace falta, solo en qué órdenes y entre qué fechas. Cada mes, quien atendió una orden tiene una entrega en ella. */
 export function MedicosDeEmpresa({ empresa, medicos, cambiar, alCrearMedico }: Datos) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrar = () => setAbierto(null);
+  const queAtiende = ({ ordenes }: Asignacion) => (ordenes.length ? `Solo ${empresa.ordenes.filter((o) => ordenes.includes(o.id)).map((o) => o.numero).join(', ')}` : 'Todas las órdenes');
   return (
     <>
-      <p className="suave">Cada mes, quien atendió a la empresa al menos un día recibe su parte del reporte.</p>
+      <p className="suave">Cada mes, quien atendió al menos un día recibe su parte del reporte de cada orden que atiende.</p>
       <ul className="lista">
         {empresa.medicos.map((a) => (
           <li key={a.id} className="parte">
             <div className="renglon">
-              <span><strong>{a.medico.nombre}</strong>{!a.medico.activo && <span className="atento">, sin acceso</span>}<small>{rango(a.desde, a.hasta)}</small></span>
-              <button type="button" className="boton" aria-label={`Cambiar las fechas de ${a.medico.nombre}`} onClick={() => setAbierto(`cambiar ${a.id}`)}>Cambiar fechas</button>
+              <span><strong>{a.medico.nombre}</strong>{!a.medico.activo && <span className="atento">, sin acceso</span>}<small>{rango(a.desde, a.hasta)}</small>{empresa.ordenes.length > 0 && <small>{queAtiende(a)}</small>}</span>
+              <button type="button" className="boton" aria-label={`Cambiar fechas y órdenes de ${a.medico.nombre}`} onClick={() => setAbierto(`cambiar ${a.id}`)}>Cambiar</button>
               <button type="button" className="boton" aria-label={`Quitar a ${a.medico.nombre}`} onClick={() => setAbierto(`quitar ${a.id}`)}>Quitar</button>
             </div>
             {abierto === `cambiar ${a.id}` && (
-              <Formulario entradas={fechas(a)} boton="Guardar las fechas" cancelar={cerrar} guardar={async (valores) => { await cambiar('PUT', `/medicos/${a.id}`, { medicoId: a.medico.id, ...valores }); cerrar(); }} />
+              <QueAtiende asignacion={a} ordenes={empresa.ordenes} cancelar={cerrar} guardar={async (datos) => { await cambiar('PUT', `/medicos/${a.id}`, datos); cerrar(); }} />
             )}
             {abierto === `quitar ${a.id}` && (
               <Formulario entradas={[]} boton="Sí, quitar" cancelar={cerrar} guardar={async () => { await cambiar('DELETE', `/medicos/${a.id}`); cerrar(); }}>
@@ -39,27 +40,49 @@ export function MedicosDeEmpresa({ empresa, medicos, cambiar, alCrearMedico }: D
           </li>
         ))}
       </ul>
-      <MasMedicos abierto={abierto} abrir={setAbierto} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />
+      <MasMedicos abierto={abierto} abrir={setAbierto} ordenes={empresa.ordenes} medicos={medicos} cambiar={cambiar} alCrearMedico={alCrearMedico} />
     </>
   );
 }
 
-interface Mas extends Pick<Datos, 'medicos' | 'cambiar' | 'alCrearMedico'> { abierto: string | null; abrir: (cual: string | null) => void }
+interface DeAsignacion {
+  /** La que se cambia. Para una nueva, se elige al médico. */
+  asignacion?: Asignacion; medico?: Entrada<'medicoId'>;
+  ordenes: Orden[]; cancelar: () => void; guardar: (datos: object) => Promise<void>;
+}
+
+/** Las fechas y las órdenes de un médico. */
+function QueAtiende({ asignacion, medico, ordenes, cancelar, guardar }: DeAsignacion) {
+  // Vacío son todas: no hay forma de que no atienda ninguna.
+  const [solo, setSolo] = useState(asignacion?.ordenes ?? []);
+  const alternar = (id: number) => setSolo(solo.includes(id) ? solo.filter((o) => o !== id) : [...solo, id]);
+  return (
+    <Formulario
+      entradas={[...(medico ? [medico] : []), ...fechas(asignacion)]} boton={asignacion ? 'Guardar los cambios' : 'Asignar'} cancelar={cancelar}
+      guardar={({ medicoId, ...resto }) => guardar({ medicoId: asignacion?.medico.id ?? Number(medicoId), ...resto, ordenes: solo })}
+      pie={ordenes.length > 0 && (
+        <fieldset className="opciones">
+          <legend>Órdenes que atiende</legend>
+          <label><input type="checkbox" checked={!solo.length} onChange={() => setSolo([])} />Todas, también las que se agreguen después</label>
+          {ordenes.map((o) => <label key={o.id}><input type="checkbox" checked={solo.includes(o.id)} onChange={() => alternar(o.id)} />{o.numero}</label>)}
+          {asignacion && <small>Los meses ya abiertos no cambian. Si ya no le toca uno, retíralo desde ese reporte.</small>}
+        </fieldset>
+      )}
+    />
+  );
+}
+
+interface Mas extends Pick<Datos, 'medicos' | 'cambiar' | 'alCrearMedico'> { ordenes: Orden[]; abierto: string | null; abrir: (cual: string | null) => void }
 
 /** Asignar a un médico. Si todavía no tiene cuenta, se crea aquí mismo y queda elegido. */
-function MasMedicos({ abierto, abrir, medicos, cambiar, alCrearMedico }: Mas) {
+function MasMedicos({ ordenes, abierto, abrir, medicos, cambiar, alCrearMedico }: Mas) {
   const { api } = useSesion();
   const [recien, setRecien] = useState<number | null>(null);
   const cerrar = () => { abrir(null); setRecien(null); };
 
   if (abierto === 'asignar') {
-    return (
-      <Formulario
-        key="asignar"
-        entradas={[{ nombre: 'medicoId', etiqueta: 'Médico', valor: recien, opciones: medicos.map((m) => ({ valor: m.id, texto: m.nombre })) }, ...fechas()]}
-        boton="Asignar" cancelar={cerrar} guardar={async ({ medicoId, ...resto }) => { await cambiar('POST', '/medicos', { medicoId: Number(medicoId), ...resto }); cerrar(); }}
-      />
-    );
+    const medico = { nombre: 'medicoId' as const, etiqueta: 'Médico', valor: recien, opciones: medicos.map((m) => ({ valor: m.id, texto: m.nombre })) };
+    return <QueAtiende key="asignar" medico={medico} ordenes={ordenes} cancelar={cerrar} guardar={async (datos) => { await cambiar('POST', '/medicos', datos); cerrar(); }} />;
   }
   if (abierto === 'crear') {
     const crear = async (valores: object) => {

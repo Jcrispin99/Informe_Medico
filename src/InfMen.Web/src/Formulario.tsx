@@ -12,11 +12,14 @@ interface Datos<N extends string> {
   entradas: Entrada<N>[]; boton: string; guardar: (valores: Valores<N>) => Promise<void>;
   /** Si se abrió con un botón: cómo cerrarlo sin guardar. */
   cancelar?: () => void;
+  /** Lo que va antes de los campos. */
   children?: ReactNode;
+  /** Lo que va después, si no es un campo más. */
+  pie?: ReactNode;
 }
 
 /** Un formulario de administración. Si la API rechaza el cambio, muestra el motivo y conserva lo escrito. */
-export function Formulario<N extends string>({ entradas, boton, guardar, cancelar, children }: Datos<N>) {
+export function Formulario<N extends string>({ entradas, boton, guardar, cancelar, children, pie }: Datos<N>) {
   const id = useId();
   const { ocupado, error, hacer } = useAccion();
   const [guardado, setGuardado] = useState(false);
@@ -32,6 +35,7 @@ export function Formulario<N extends string>({ entradas, boton, guardar, cancela
     <form className="formulario" onSubmit={(e) => void enviar(e)} onChange={() => setGuardado(false)}>
       {children}
       {entradas.map((entrada, i) => <Casilla key={entrada.nombre} id={`${id}${entrada.nombre}`} entrada={entrada} enfocar={i === 0 && cancelar !== undefined} />)}
+      {pie}
       {error && <p role="alert" className="error">{error}</p>}
       <div className="botones">
         <button className={`boton ${cancelar ? 'claro' : 'principal'}`} disabled={ocupado}>{boton}</button>
@@ -50,7 +54,7 @@ function Casilla<N extends string>({ id, entrada, enfocar }: { id: string; entra
       <label htmlFor={id}>{etiqueta}{opcional && ' (opcional)'}</label>
       {opciones ? (
         <select {...comunes} onChange={(e) => alElegir?.(e.target.value)}>
-          <option value="" disabled>Elige</option>
+          <option value="" disabled={!opcional}>{opcional ? 'Todavía no' : 'Elige'}</option>
           {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
         </select>
       ) : <input {...comunes} type={tipo} autoComplete="off" />}

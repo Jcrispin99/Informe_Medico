@@ -13,7 +13,7 @@ const empresa = (nombre: string | RegExp) => screen.findByRole('button', { name:
 describe('el inicio del supervisor', () => {
   test('dice cuántas esperan su revisión y cómo va cada orden', async () => {
     entrarComo('Supervisor');
-    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] }) });
     render(<App />);
     expect(await screen.findByRole('heading', { name: '1 orden espera tu revisión' })).toBeVisible();
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Minera Ejemplo S.A.C.Orden OS-15Por revisar', 'Pesquera Bahía AzulOrden OS-20Espera a 2 médicos', 'Textiles del CentroOrden OS-30Cerrada', 'Servicios LimaSin orden']);
@@ -34,14 +34,25 @@ describe('el inicio del supervisor', () => {
 
   test('se puede abrir el mes aunque a otra empresa le falte su orden', async () => {
     entrarComo('Supervisor');
-    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 8, razonSocial: 'Agrícola Norte', ordenNumero: 'OS-40', motivo: 'Falta abrir el mes.' }, { id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 8, razonSocial: 'Agrícola Norte', ordenNumero: 'OS-40', falta: 'Abrir', motivo: 'Falta abrir el mes.' }, { id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] }) });
     render(<App />);
     expect(await empresa('Abrir noviembre')).toBeVisible();
   });
 
+  test('una orden sin titular lo dice, lleva a la ficha y no ofrece abrir el mes', async () => {
+    entrarComo('Supervisor');
+    servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: 'OS-40', falta: 'Titular', motivo: 'Falta elegir a su médico titular.' }] }) });
+    render(<App />);
+    await userEvent.click(await empresa(/Servicios Lima/));
+    expect(boton(/Servicios Lima/)).toHaveTextContent('Servicios LimaOrden OS-40Sin titular');
+    expect(screen.getByText('Falta elegir a su médico titular.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ver la ficha de la empresa' })).toHaveAttribute('href', '#/empresas/9');
+    expect(screen.queryByRole('button', { name: /^Abrir/ })).toBeNull();
+  });
+
   test('una empresa sin orden explica por qué no tiene reporte', async () => {
     entrarComo('Supervisor');
-    servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] }) });
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] }) });
     render(<App />);
     await userEvent.click(await empresa(/Servicios Lima/));
     expect(screen.getByText('No tiene orden de servicio en ese mes.')).toBeVisible();
@@ -50,7 +61,7 @@ describe('el inicio del supervisor', () => {
 
   test('abre el mes para las empresas que faltan', async () => {
     entrarComo('Supervisor');
-    const pedidos = servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 1, razonSocial: 'Minera', ordenNumero: 'OS-40', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero() });
+    const pedidos = servidor({ ...API, 'GET reportes': tablero({ reportes: [], sinReporte: [{ id: 1, razonSocial: 'Minera', ordenNumero: 'OS-40', falta: 'Abrir', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero() });
     render(<App />);
     await userEvent.click(await empresa('Abrir noviembre'));
     expect(await empresa(/Minera Ejemplo/)).toBeVisible();
@@ -60,7 +71,7 @@ describe('el inicio del supervisor', () => {
   test('si no se puede abrir el mes, dice por qué', async () => {
     entrarComo('Supervisor');
     const [enRevision] = tablero().reportes;
-    servidor({ ...API, 'GET reportes': tablero({ reportes: [enRevision!, { ...enRevision!, id: 8, empresa: { id: 8, razonSocial: 'Agrícola Norte' } }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: 'OS-40', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': new Rechazo(400, 'Ese mes todavía no termina.') });
+    servidor({ ...API, 'GET reportes': tablero({ reportes: [enRevision!, { ...enRevision!, id: 8, empresa: { id: 8, razonSocial: 'Agrícola Norte' } }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: 'OS-40', falta: 'Abrir', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': new Rechazo(400, 'Ese mes todavía no termina.') });
     render(<App />);
     expect(await screen.findByRole('heading', { name: '2 órdenes esperan tu revisión' })).toBeVisible();
     expect(screen.getByText('0', { selector: '.numero' })).toHaveTextContent('0/3');
@@ -171,7 +182,7 @@ describe('el inicio del supervisor', () => {
 
   test('administración decide igual que supervisión', async () => {
     entrarComo('Administrador');
-    const pedidos = servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: 'OS-40', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero(), 'POST reportes/3/cerrar': reporte({ estado: 'Cerrado' }) });
+    const pedidos = servidor({ ...API, 'GET reportes': tablero({ sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: 'OS-40', falta: 'Abrir', motivo: 'Falta abrir el mes.' }] }), 'POST reportes/abrir': tablero(), 'POST reportes/3/cerrar': reporte({ estado: 'Cerrado' }) });
     render(<App />);
     expect(await screen.findByRole('heading', { name: '1 orden espera tu revisión' })).toBeVisible();
     await userEvent.click(await empresa('Abrir noviembre'));
@@ -213,7 +224,7 @@ describe('el inicio, por empresa', () => {
   });
 
   test('junta las órdenes de cada empresa y cuenta empresas', async () => {
-    await abrir({ reportes: [minera, otraOrden({ estado: 'Cerrado' }), pesquera, textiles, { ...textiles, id: 9, ordenNumero: 'OS-31' }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] });
+    await abrir({ reportes: [minera, otraOrden({ estado: 'Cerrado' }), pesquera, textiles, { ...textiles, id: 9, ordenNumero: 'OS-31' }], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] });
     expect(filas()).toEqual(['Minera Ejemplo S.A.C.2 órdenes1 orden por revisar', 'Pesquera Bahía AzulOrden OS-20Espera a 2 médicos', 'Textiles del Centro2 órdenesCerrada', 'Servicios LimaSin orden']);
     expect(screen.getByText('1', { selector: '.numero' })).toHaveTextContent('1/3');
   });
@@ -224,7 +235,7 @@ describe('el inicio, por empresa', () => {
   });
 
   test.each(['/mes/2026-11', '/mes/2026-11/empresas'])('en %s se abre solo la empresa que se toca', async (direccion) => {
-    const sinOrden = (id: number, razonSocial: string) => ({ id, razonSocial, ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' });
+    const sinOrden = (id: number, razonSocial: string) => ({ id, razonSocial, ordenNumero: null, falta: 'Orden' as const, motivo: 'No tiene orden de servicio en ese mes.' });
     await abrir({ reportes: [], sinReporte: [sinOrden(8, 'Agrícola Norte'), sinOrden(9, 'Servicios Lima')] }, {}, direccion);
     await userEvent.click(boton(/Servicios Lima/));
     expect(screen.getAllByRole('button', { expanded: true }).map((b) => b.textContent)).toEqual(['Servicios LimaSin orden']);
@@ -235,12 +246,12 @@ describe('el inicio, por empresa', () => {
     ['una cerrada y otra esperando', [{ ...minera, estado: 'Cerrado' }, otraOrden({ estado: 'Abierto' })], [], '1 de 2 cerradas'],
     ['una cerrada y otra sin abrir', [{ ...minera, estado: 'Cerrado' }], ['OS-17'], '1 de 2 cerradas'],
   ])('una empresa con %s lo dice', async (_, reportes, porAbrir, texto) => {
-    await abrir({ reportes, sinReporte: porAbrir.map((ordenNumero) => ({ ...minera.empresa, ordenNumero, motivo: 'Falta abrir el mes.' })) });
+    await abrir({ reportes, sinReporte: porAbrir.map((ordenNumero) => ({ ...minera.empresa, ordenNumero, falta: 'Abrir', motivo: 'Falta abrir el mes.' })) });
     expect(filas()).toEqual([`Minera Ejemplo S.A.C.2 órdenes${texto}`]);
   });
 
   test('al elegir una empresa lista sus órdenes y lleva a cada reporte y a la suma', async () => {
-    await abrir({ reportes: [minera], sinReporte: [{ ...minera.empresa, ordenNumero: 'OS-16', motivo: 'Falta abrir el mes.' }] });
+    await abrir({ reportes: [minera], sinReporte: [{ ...minera.empresa, ordenNumero: 'OS-16', falta: 'Abrir', motivo: 'Falta abrir el mes.' }] });
     await userEvent.click(boton(/Minera/));
     expect(screen.getAllByRole('link', { name: /orden|suma/ }).map((a) => [a.getAttribute('aria-label') ?? a.textContent, a.getAttribute('href')]).filter(([, href]) => !href?.startsWith('#/mes'))).toEqual([
       ['Ver el reporte de la orden OS-15', '#/reporte/3'], ['Ver la suma de la empresa', '#/empresa/1/2026-11'],
@@ -250,7 +261,7 @@ describe('el inicio, por empresa', () => {
   });
 
   test('una empresa sin orden no tiene qué sumar', async () => {
-    await abrir({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, motivo: 'No tiene orden de servicio en ese mes.' }] });
+    await abrir({ reportes: [], sinReporte: [{ id: 9, razonSocial: 'Servicios Lima', ordenNumero: null, falta: 'Orden', motivo: 'No tiene orden de servicio en ese mes.' }] });
     await userEvent.click(boton(/Servicios Lima/));
     expect(screen.getByText('No tiene orden de servicio en ese mes.')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Ver la suma de la empresa' })).toBeNull();
