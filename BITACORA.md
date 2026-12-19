@@ -2,6 +2,37 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-18 · Un reporte por orden de servicio
+
+Lo pidió el dueño del proyecto: se evalúa por orden de servicio, no por empresa, y supervisión mira las dos cosas. Confirmó tres puntos: los médicos se asignan a la empresa, cada orden llena los 71 indicadores, y dos órdenes a la vez cubren a trabajadores distintos.
+
+| Qué | Por qué |
+|---|---|
+| Cada orden vigente tiene su reporte del mes, con su titular y una entrega por médico de la empresa | Es lo que se evalúa |
+| Una empresa puede tener varias órdenes a la vez | Antes se rechazaban si coincidían en fechas |
+| La empresa es la suma de sus órdenes. Se calcula al mirarla y no se guarda ni se cierra | Así nunca contradice a los reportes |
+| Los porcentajes de la empresa salen de las sumas | Promediar los de cada orden daría otro número |
+| Lo que se cuenta al cierre del mes, como el total de trabajadores, no suma a una orden que terminó antes | Al renovarse, contaría dos veces a los mismos |
+| **Mes** se ve «Por orden» o «Por empresa», y la suma tiene una columna por orden | Supervisión decide por orden y mira por empresa |
+| El mes anterior es el de la misma orden. Si es nueva, el de la única que había terminado cuando empezó | Al renovar, el médico sigue viendo con qué comparar |
+| La migración `ReportePorOrden` enlaza cada reporte que ya existe con su orden | No se pierde ni se vuelve a llenar nada |
+
+**A tener en cuenta**
+
+- Para renovar una orden hay que ponerle fecha de fin a la anterior. Si no, siguen las dos y la empresa cuenta dos veces a sus trabajadores.
+- Si una orden se renueva a mitad de mes, ese mes hay dos reportes. Antes, el mes conservaba la orden anterior.
+- Un médico de una empresa con dos órdenes llena dos veces los indicadores, una por orden.
+- Con la base ya migrada, la versión anterior no puede abrir reportes nuevos. Para volver a ella hace falta el respaldo.
+
+**Cómo se comprobó**
+
+- 185 pruebas de la API y 214 de las pantallas. Las nuevas de la API fallaron antes del cambio. Las de las pantallas no se vieron fallar una por una: se comprobaron con mutaciones.
+- Mutaciones en lo que cambió. En la API, dos sobrevivieron y las dos enseñaron algo: un orden que sobraba, y un caso real, la orden nueva que empieza el mismo día en que termina la anterior. En las pantallas sobrevivían 45 de 418 y pedían seis pruebas más. Con ellas, donde hay reglas quedan 9 de 236: colores, clases de estilo y textos vacíos.
+- Actualización con datos: en un SQL Server temporal se llenó la versión anterior y se migró. Mismos reportes, entregas, sumas e historial, y cada reporte con su orden, también donde el número se había corregido.
+- `herramientas/probar-con-sqlserver.sh` completo, ahora con una segunda orden, la suma de la empresa y seis pedidos a la vez.
+- Recorrido en un navegador con datos inventados, a 390, 1000, 1440 y 1920 px. Una médica no puede abrir la suma de una empresa.
+- No se probó en el servidor Windows.
+
 ## 2026-12-18 · Los números son libres
 
 Lo pidió el dueño del proyecto: que un número cuadre o no con otro es cosa distinta de poder escribirlo y enviarlo. Se quitaron las nueve comparaciones, como «Hay más casos que trabajadores en la empresa».

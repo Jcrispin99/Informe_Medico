@@ -12,12 +12,12 @@ Cada punto lleva una de estas marcas:
 
 ## 1. Qué se construye
 
-Un sistema donde los médicos ocupacionales registran, una vez al mes y por empresa, las cantidades de 71 indicadores. El sistema las junta en un reporte por empresa, el supervisor lo revisa y lo cierra, y queda disponible por mes. La vista por año y el Excel vienen después.
+Un sistema donde los médicos ocupacionales registran, una vez al mes y por orden de servicio, las cantidades de 71 indicadores. El sistema las junta en un reporte por orden, el supervisor lo revisa y lo cierra, y queda disponible por mes. La empresa se ve como la suma de sus órdenes. La vista por año y el Excel vienen después.
 
 **Entra en la primera versión**
 
 - Varias empresas, con sus órdenes de servicio y médicos asignados.
-- Llenado mensual por médico y consolidado por empresa.
+- Llenado mensual por médico, consolidado por orden de servicio y suma por empresa.
 - Revisión, devolución, cierre y reapertura.
 
 **En pausa**
@@ -37,18 +37,20 @@ Un sistema donde los médicos ocupacionales registran, una vez al mes y por empr
 
 | # | Tema | Decisión | Marca |
 |---|---|---|---|
-| D1 | Reporte | Uno por empresa y mes, aunque la empresa tenga varias sedes. No puede haber dos del mismo mes. | [C] |
+| D1 | Reporte | Uno por **orden de servicio** y mes. No puede haber dos de la misma orden en el mismo mes. Reemplaza a «uno por empresa». | [C] |
 | D2 | Valores | Números enteros, de 0 en adelante. | [C] numéricos, [S] enteros |
 | D3 | Varios médicos | Cada médico llena **su propia entrega** y el sistema las suma. Reemplaza a la versión anterior, donde todos editaban el mismo reporte. | [S] |
-| D4 | Datos de toda la empresa | Los llena solo el **médico titular**, para no contarlos dos veces. | [S] |
+| D4 | Datos de toda la orden | Los llena solo el **médico titular** de esa orden, para no contarlos dos veces. | [S] |
 | D5 | Cierre | Lo hace el supervisor o superintendente, o el administrador. | [C] |
 | D6 | Reapertura | El supervisor o el administrador, escribiendo el motivo. | [S] |
-| D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. | [S] |
+| D7 | Orden de servicio | Va aparte de la empresa, porque se renueva. Puede haber varias a la vez, cada una con trabajadores distintos y con los 71 indicadores. | [C] |
 | D8 | Tecnología | React y API REST. | [C] |
 | D9 | Servidor y base de datos | ASP.NET Core en .NET 10, EF Core y SQL Server, igual que los otros proyectos de esta máquina. | [S] |
 | D10 | Dónde se instala | En un servidor Windows, sin Docker. Con IIS delante de la API. | [C] Windows sin Docker, [S] IIS |
 | D11 | Excel | En pausa hasta que el dueño del proyecto lo retome. | [C] |
 | D12 | Administrador | Puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Cada valor que pone queda en el historial a su nombre. | [C] |
+| D13 | Médicos | Se asignan a la **empresa**, no a cada orden. Cada médico tiene una entrega en cada orden vigente en sus fechas. | [C] |
+| D14 | Vista por empresa | Es la suma de sus órdenes. Se calcula al mirarla y no se guarda ni se cierra aparte. | [C] |
 
 ---
 
@@ -59,14 +61,14 @@ Cada indicador tiene dos propiedades. Con ellas el sistema sabe qué sumar y qu�
 **Quién lo llena**
 
 - **M (cada médico):** cada uno pone lo que hizo y el sistema suma.
-- **T (titular):** es un dato de toda la empresa. Hay un solo valor y lo pone el médico titular.
+- **T (titular):** es un dato de toda la orden. Hay un solo valor y lo pone el médico titular de esa orden.
 
 **Cómo se acumula en el año**
 
 - **Suma:** se suman los meses.
 - **Último:** vale el último mes cerrado, porque es una foto de la situación y no algo que ocurrió en el mes.
 
-**Ejemplo.** Una empresa tiene 200 trabajadores y dos médicos. Ana es la titular.
+**Ejemplo.** Una orden cubre a 200 trabajadores y la atienden dos médicos. Ana es la titular.
 
 | Indicador | Llena | Ana | Luis | Consolidado |
 |---|---|---|---|---|
@@ -76,7 +78,13 @@ Cada indicador tiene dos propiedades. Con ellas el sistema sabe qué sumar y qu�
 
 En el año, los aptos se suman mes a mes. El total de trabajadores es el del último mes cerrado.
 
-De los 71 indicadores, 41 son M y 30 son T. Un médico que no es titular llena solo 41. Si la empresa tiene un único médico, él es el titular y llena los 71.
+De los 71 indicadores, 41 son M y 30 son T. En cada orden, un médico que no es titular llena solo 41. Si la empresa tiene un único médico, es el titular y llena los 71.
+
+**De las órdenes a la empresa**
+
+Cada orden cubre a otros trabajadores, así que todo se suma: con 200 en una y 80 en otra, la empresa muestra 280. Los porcentajes se calculan con esas sumas; no se promedian.
+
+La excepción son los ocho indicadores marcados **Último**, que se cuentan al cierre del mes. Una orden que terminó antes de fin de mes no los suma. Si se renovó, serían los mismos trabajadores contados dos veces. Si ninguna orden llegó a fin de mes, vale lo que dejaron al terminar.
 
 ---
 
@@ -266,15 +274,17 @@ Los números son libres: no se revisa si cuadran entre sí ni con el mes anterio
 
 ```text
 Entrega de cada médico:   Borrador ──> Enviada ──> (Devuelta ──> Enviada)
-Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
+Reporte de la orden:      Abierto ──> En revisión ──> Cerrado ──> (Reabierto: vuelve a En revisión)
 ```
 
-1. Desde el primer día del mes, el sistema abre el reporte de cada empresa activa con orden de servicio, y una entrega por cada médico asignado algún día del mes. Así se llena durante el mes y hasta el día 5 del siguiente. Revisa cada hora: una orden o un médico que se cargan tarde entran en la siguiente revisión. El supervisor también puede abrir el mes en el momento, o uno anterior.
+1. Desde el primer día del mes, el sistema abre un reporte por cada orden vigente de las empresas activas. En cada uno pone una entrega por cada médico de la empresa asignado en los días de esa orden. Así se llena durante el mes y hasta el día 5 del siguiente. Revisa cada hora: una orden o un médico que se cargan tarde entran en la siguiente revisión. El supervisor también puede abrir el mes en el momento, o uno anterior.
 2. Cada médico llena su entrega. Se guarda sola como borrador.
 3. El médico la envía y ya no puede cambiarla.
 4. Cuando todas están enviadas, el reporte pasa a **En revisión**.
 5. El supervisor mira el consolidado. Puede devolver una entrega con una observación, o cerrar. No puede cerrar si falta alguna entrega.
 6. Cerrado, el reporte no cambia. Si hay un error, el supervisor lo reabre con un motivo.
+
+Cada orden se revisa y se cierra por su lado. Una empresa está cerrada cuando lo están todas sus órdenes del mes.
 
 **Casos especiales**
 
@@ -282,7 +292,8 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 - **Médico que no puede llenar:** el administrador llena y envía por él desde el reporte. Si ya estaba enviada, primero se devuelve con un motivo.
 - **Médico ausente:** el supervisor lo retira de ese reporte con un motivo y sus valores dejan de sumar. Si vuelve, se le devuelve la entrega y recupera lo que tenía. Si es el titular, primero se nombra a otro para ese mes.
 - **Cambio de titular en la orden:** vale para los meses que se abran después. Los reportes ya abiertos conservan el suyo.
-- **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de la empresa pasan al nuevo titular, que debe revisarlos y enviarlos.
+- **Cambio de titular en un mes:** lo hace el supervisor con un motivo. Los datos de toda la orden pasan al nuevo titular, que debe revisarlos y enviarlos.
+- **Orden que se renueva a mitad de mes:** ese mes hay dos reportes, uno por orden. El médico llena en cada uno lo de sus días. La orden nueva muestra como mes anterior lo de la que terminó, si hay una sola.
 - **Empresa sin orden en el mes:** no se le abre reporte. Aparece en el tablero con ese motivo.
 
 **Permisos.** El administrador puede todo lo que puede el supervisor, y además maneja las cuentas y llena por un médico. Donde este plan dice que algo lo hace el supervisor, también puede hacerlo el administrador. El historial guarda quién fue.
@@ -290,7 +301,8 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 | Acción | Médico | Supervisor | Administrador |
 |---|---|---|---|
 | Llenar y enviar una entrega | Solo la suya | No | La de cualquier médico, y queda a su nombre en el historial |
-| Ver el consolidado | Solo de sus empresas | Todas | Todas |
+| Ver el consolidado de una orden | Solo de sus empresas | Todas | Todas |
+| Ver la suma de una empresa | No | Sí | Sí |
 | Abrir el mes, devolver, retirar, cambiar titular, cerrar y reabrir | No | Sí | Sí |
 | Ver el historial | No | Sí | Sí |
 | Exportar a Excel | Solo de sus empresas | Todas | Todas |
@@ -303,26 +315,26 @@ Reporte de la empresa:    Abierto ──> En revisión ──> Cerrado ──> (
 ## 7. Datos que se guardan
 
 ```text
-Empresa ─┬─ Orden de servicio (una o varias en el tiempo; indica el médico titular)
-         ├─ Asignación ── Usuario (médico)
-         └─ Reporte mensual (uno por mes)
-                └─ Entrega (una por médico)
-                       └─ Valor (uno por indicador) ── Indicador (con su subgrupo) ── Sección
+Empresa ─┬─ Asignación ── Usuario (médico)
+         └─ Orden de servicio (una o varias a la vez; indica el médico titular)
+                └─ Reporte mensual (uno por mes)
+                       └─ Entrega (una por médico)
+                              └─ Valor (uno por indicador) ── Indicador (con su subgrupo) ── Sección
 ```
 
 | Entidad | Datos | Regla |
 |---|---|---|
 | **Empresa** | Razón social, nombre comercial, RUC, logo, dirección, correo, teléfono, persona de contacto, activa | RUC único. No se borra, se desactiva |
-| **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | Una sola vigente por empresa |
+| **Orden de servicio** | Empresa, número, fecha de contratación, fecha de fin, médico titular | El número no se repite en la empresa. Puede haber varias vigentes a la vez |
 | **Usuario** | Nombre, correo, rol, número de colegiatura (médicos), activo | Correo único. El rol no cambia: si alguien cambia de función, se le crea otra cuenta |
 | **Asignación** | Médico, empresa, y desde y hasta, opcionales | Sin fechas, el médico atiende siempre. El titular debe estar asignado hasta que termine su orden. Un mismo médico no se asigna dos veces en las mismas fechas |
 | **Sección e indicador** | Código, subgrupo, nombre, unidad, quién llena, acumulado anual, pide detalle, qué contar, orden, vigencia | No se borra un indicador usado: se le pone fecha de fin |
-| **Reporte mensual** | Empresa, año, mes, estado, orden y titular **de ese momento**, quién cerró y cuándo | Único por empresa, año y mes |
+| **Reporte mensual** | Orden, año, mes, estado, número de la orden y titular **de ese momento**, quién cerró y cuándo | Único por orden, año y mes |
 | **Entrega** | Reporte, médico, estado, fecha de envío, observación | Única por reporte y médico |
 | **Valor** | Entrega, indicador, cantidad, detalle | Único por entrega e indicador. Un campo vacío no se guarda: así no se confunde con 0 |
 | **Historial** | Quién, cuándo, qué cambió, valor anterior y nuevo, motivo | Solo se agrega, nunca se edita. Los valores se anotan desde la primera devolución, no durante el primer borrador. Los que pone el administrador, siempre |
 
-El consolidado **se calcula** a partir de las entregas y no se guarda aparte. Así nunca queda distinto de lo que pusieron los médicos.
+El consolidado de cada orden y la suma de cada empresa **se calculan** a partir de las entregas y no se guardan aparte. Así nunca quedan distintos de lo que pusieron los médicos.
 
 ---
 
@@ -333,11 +345,12 @@ El consolidado **se calcula** a partir de las entregas y no se guarda aparte. As
 | P1 | Ingreso | Todos | Entrar con correo y contraseña |
 | P2 | Mis empresas del mes | Médico | Qué le falta: sin empezar, borrador (45 de 71), enviada o devuelta |
 | P3 | **Llenado mensual** | Médico | La pantalla principal |
-| P4 | Tablero del mes | Supervisor y administrador | Qué empresas faltan y quién está atrasado |
-| P5 | Consolidado | Supervisor y administrador | Columna por médico, total, y botones para devolver o cerrar |
+| P4 | Tablero del mes | Supervisor y administrador | Qué falta y quién está atrasado, **por orden** o **por empresa** |
+| P5 | Consolidado de una orden | Supervisor y administrador | Columna por médico, total, y botones para devolver o cerrar |
 | P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
 | P7 | Empresas | Supervisor y administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
+| P9 | Suma de una empresa | Supervisor y administrador | Columna por orden y total. Solo se mira: se decide en el reporte de cada orden |
 
 **Lo que debe lograr P3**
 
@@ -442,7 +455,7 @@ Si no hay respuesta, se usa el supuesto.
 ## 12. Cómo se sabrá que está bien
 
 1. Dos médicos registran 10 y 15 en 1.1.1 y el consolidado muestra 25.
-2. Una empresa de 200 trabajadores con dos médicos muestra 200 en 0.2, no 400.
+2. Una orden de 200 trabajadores con dos médicos muestra 200 en 0.2, no 400.
 3. Con 0.2 en 200, 210 y 205 de enero a marzo, el acumulado muestra 205. Con 1.1.1 en 25, 30 y 20, muestra 75.
 4. Con un campo vacío no se puede enviar; con 0, sí.
 5. 5.10 en 2 sin detalle no se puede enviar.
@@ -450,8 +463,10 @@ Si no hay respuesta, se usa el supuesto.
 7. Un médico no titular no ve ni puede enviar indicadores T.
 8. Nadie puede cambiar un valor de un reporte cerrado.
 9. Al reabrir, el historial muestra quién, cuándo, por qué y qué valores cambiaron.
-10. Si cambia la orden o el titular, los reportes anteriores conservan los suyos.
-11. Dos personas que crean el mismo mes a la vez no generan dos reportes.
+10. Si cambia el número de la orden o el titular, los reportes anteriores conservan los suyos.
+11. Dos personas que crean el mismo mes a la vez no generan dos reportes de la misma orden.
+12. Una empresa con dos órdenes, de 200 y 80 trabajadores, muestra 280 en 0.2, y cada orden conserva lo suyo.
+13. Si una orden termina a mitad de mes y otra la renueva, los exámenes de las dos se suman y el total de trabajadores es solo el de la nueva.
 
 ---
 

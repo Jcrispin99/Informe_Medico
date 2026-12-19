@@ -1,6 +1,6 @@
 # InfMen
 
-Reporte mensual de salud ocupacional por empresa. El plan completo está en [PLAN.md](PLAN.md) y lo hecho, en [BITACORA.md](BITACORA.md).
+Reporte mensual de salud ocupacional por orden de servicio, con la suma de cada empresa. El plan completo está en [PLAN.md](PLAN.md) y lo hecho, en [BITACORA.md](BITACORA.md).
 
 ## Verlo funcionando
 
@@ -148,10 +148,12 @@ Crea el grupo `InfMen_Pool` y la aplicación, y deja que el sitio lea y escriba 
 **6. Cargar los datos.** En este orden, porque cada paso usa el anterior:
 
 1. Como administrador, en **Usuarios**, crea a quien supervisa.
-2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa. En su ficha crea y asigna a sus médicos, y luego registra su orden de servicio, con uno de ellos como titular.
+2. Entra como supervisor, o sigue como administrador: puede hacer lo mismo. En **Empresas**, agrega cada empresa. En su ficha crea y asigna a sus médicos, y luego registra sus órdenes de servicio, cada una con uno de ellos como titular.
 3. El sistema abre solo el mes que terminó y el actual. Revisa cada hora; para no esperar, en **Mes** pasa al mes que quieras y pulsa **Abrir**. Cada médico ya ve lo que le toca llenar.
 
 Una empresa sin orden sale en **Mes** como «Sin orden» y sus médicos no ven nada. Al registrar la orden, su fecha de contratación decide desde qué mes hay reporte.
+
+Cada orden vigente tiene su propio reporte, y los médicos de la empresa llenan uno por orden. Por eso, **para renovar una orden ponle fecha de fin y agrega la nueva**. Si la anterior queda sin fecha de fin, las dos siguen abiertas y la empresa cuenta dos veces a los mismos trabajadores.
 
 **Para actualizar**, repite el paso 2. Mientras copia, quien entra lee «InfMen se está actualizando». Si a la base le falta una migración, el script dice cuál y no copia nada. Entonces respalda la base, aplica la migración y publica lo que ya se compiló:
 
@@ -161,6 +163,8 @@ cd C:\Aplicaciones\InfMen
 cd C:\Dev\Informe_Medico
 .\herramientas\publicar-iis.ps1 -SinCompilar
 ```
+
+La migración `ReportePorOrden` enlaza cada reporte que ya existe con su orden, sin tocar lo que llenaron los médicos. Publica enseguida: con la base ya migrada, la versión anterior no puede abrir reportes nuevos. Para volver a ella hace falta el respaldo.
 
 | Si ves | Haz esto |
 |---|---|
@@ -194,9 +198,10 @@ Para cambiar `/informes-medicos`, edita el nombre en los dos scripts y vuelve a 
 | `PUT /api/entregas/{id}/valores` | Guardar solo lo que cambió. Sin `cantidad`, el campo queda vacío | Médico, solo las suyas. Administrador, todas |
 | `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas. Administrador, todas |
 | `POST /api/entregas/{id}/enviar` | Enviar. No puede quedar nada vacío | Médico, solo las suyas. Administrador, todas |
-| `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada empresa. Sin `mes`, el último que terminó | Supervisor y administrador |
+| `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada orden. Sin `mes`, el último que terminó | Supervisor y administrador |
 | `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
-| `GET /api/reportes/{id}` | El reporte sumado, con lo de cada médico y los calculados | El médico, solo de sus empresas |
+| `GET /api/reportes/{id}` | El reporte de una orden, con lo de cada médico y los calculados | El médico, solo de sus empresas |
+| `GET /api/reportes/empresa/{id}?mes=2026-11` | La suma de las órdenes de una empresa, con lo de cada una | Supervisor y administrador |
 | `GET /api/reportes/{id}/historial` | Quién hizo qué, cuándo y por qué | Supervisor y administrador |
 | `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor y administrador |
 | `POST /api/reportes/{id}/entregas/{entregaId}/devolver` o `/retirar` | Pedir una corrección o sacar a un médico ausente | Supervisor y administrador |
