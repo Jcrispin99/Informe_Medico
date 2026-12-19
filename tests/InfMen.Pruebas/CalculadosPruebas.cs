@@ -33,4 +33,18 @@ public sealed class CalculadosPruebas
         Assert.All(Calculados.De(_ => null), c => Assert.Null(c.Valor));
         Assert.Null(Calculados.De(Valores("1.3.2=0 1.3.3=0")).Single(c => c.Nombre.Contains("retiro")).Valor);
     }
+
+    [Fact]
+    public void Las_cifras_suman_lo_que_hay_aunque_falte_algo()
+    {
+        Assert.Equal(new Cifras(200, 7, 3, 5, null), Cifras.De(Valores("0.2=200 1.1.1=3 1.2.3=4 6.1=1 6.5=2 6.6=9 1.3.2=5")));
+        Assert.Equal(new Cifras(null, 2, null, null, 2), Cifras.De(Valores("1.3.3=2")));
+        Assert.Equal(new Cifras(null, null, null, null, null), Cifras.De(_ => null));
+    }
+
+    [Fact]
+    public void Los_resultados_separan_los_examenes_por_como_salieron() =>
+        Assert.Equal(
+            [new Resultado("Preocupacionales", 1, 2, null), new Resultado("Anuales", null, 5, 6)],
+            Calculados.Resultados(Valores("1.1.1=1 1.1.2=2 1.2.2=5 1.2.3=6")));
 }

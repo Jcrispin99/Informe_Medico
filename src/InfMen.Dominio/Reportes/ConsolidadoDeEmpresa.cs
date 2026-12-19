@@ -14,6 +14,7 @@ public sealed record LineaDeEmpresa(Indicador Indicador, IReadOnlyList<ParteDeOr
 public sealed class ConsolidadoDeEmpresa
 {
     private readonly HashSet<Reporte> _alCierre;
+    private readonly Dictionary<string, long?> _totales;
 
     public ConsolidadoDeEmpresa(IReadOnlyList<Reporte> reportes, CatalogoVigente catalogo)
     {
@@ -23,12 +24,12 @@ public sealed class ConsolidadoDeEmpresa
 
         var sumados = reportes.Select(r => (Reporte: r, Suma: new Consolidado(r, catalogo))).ToList();
         Lineas = [.. catalogo.Indicadores.Select(i => Juntar(i, [.. from s in sumados where s.Suma.Total(i.Codigo) is not null select new ParteDeOrden(s.Reporte, s.Suma.Total(i.Codigo)!.Value)]))];
-        var totales = Lineas.ToDictionary(l => l.Indicador.Codigo, l => l.Total);
-        Calculados = Reportes.Calculados.De(codigo => totales.GetValueOrDefault(codigo));
+        _totales = Lineas.ToDictionary(l => l.Indicador.Codigo, l => l.Total);
     }
 
     public IReadOnlyList<LineaDeEmpresa> Lineas { get; }
-    public IReadOnlyList<Calculado> Calculados { get; }
+
+    public long? Total(string codigo) => _totales.GetValueOrDefault(codigo);
 
     /// <summary>Si los datos al cierre del mes de ese reporte entran en la suma.</summary>
     public bool AlCierre(Reporte reporte) => _alCierre.Contains(reporte);

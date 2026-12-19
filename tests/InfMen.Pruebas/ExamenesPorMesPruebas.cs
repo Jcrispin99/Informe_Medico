@@ -28,6 +28,7 @@ public sealed class ExamenesPorMesPruebas(ApiDePrueba api) : CicloDelMes(api)
 
         Assert.Equal(6, meses.Count);
         Assert.Equal([null, null, null, null, 5, 327], meses.Select(m => m.Total));
+        Assert.Equal(meses.Select(m => m.Total), meses.Select(m => m.Elegidos));
         Assert.Equal([anterior.ToString(), Pasado.ToString()], meses.TakeLast(2).Select(m => m.Mes));
         Assert.Equal([5, 327], (await Pedir($"?hasta={Pasado}")).TakeLast(2).Select(m => m.Total));
         Assert.Equal([null, 5], (await Pedir($"?hasta={anterior}")).TakeLast(2).Select(m => m.Total));

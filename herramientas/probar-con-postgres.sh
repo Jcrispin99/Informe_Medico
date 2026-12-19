@@ -161,6 +161,12 @@ curl "${con_token[@]}" -X PUT -o /dev/null -d '{"valores":[{"codigo":"1.1.1","ca
 ser "$de_luis"
 verificar "la empresa suma sus dos órdenes" "OS-1 OS-2 27 250" \
   "$(curl "${con_token[@]}" "$url/api/reportes/empresa/$empresa?mes=2026-10" | campo '(lambda i: " ".join([o["numero"] for o in d["ordenes"]]+[str(i["1.1.1"]["total"]), str(i["0.2"]["total"])]))({x["codigo"]: x for x in d["indicadores"]})')"
+de_la_empresa() { curl "${con_token[@]}" "$url/api/reportes/empresa/$empresa?mes=2026-10$1" | campo "$2"; }
+orden_nueva=$(de_la_empresa "" '[o["id"] for o in d["ordenes"] if o["numero"] == "OS-2"][0]')
+verificar "al elegir una orden se suma solo esa" "5 50 5/27" \
+  "$(de_la_empresa "&ordenes=$orden_nueva" 'f"{d["cifras"]["examenes"]} {d["cifras"]["trabajadores"]} {d["meses"][-1]["elegidos"]}/{d["meses"][-1]["total"]}"')"
+verificar "el tablero trae los exámenes de cada orden y las cifras de todas" "22 5 27 250" \
+  "$(curl "${con_token[@]}" "$url/api/reportes?mes=2026-10" | campo '" ".join(str(x) for x in [*[r["examenes"] for r in d["reportes"]], d["cifras"]["examenes"], d["cifras"]["trabajadores"]])')"
 
 # Una orden sin titular espera a que lo tenga. Beto atiende solo la suya, así que en la nueva no llena.
 ser "$token"

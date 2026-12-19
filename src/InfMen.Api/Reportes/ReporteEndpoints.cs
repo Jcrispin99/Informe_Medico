@@ -18,10 +18,10 @@ public static class ReporteEndpoints
                 db.TableroAsync(mes is null ? calendario.MesPorReportar : Mes.Crear(mes), cancelacion))
             .RequireAuthorization(Permisos.Supervisar).WithSummary("Tablero del mes: cómo va cada orden de servicio. Sin mes, el último que terminó");
         reportes.MapGet("examenes", (string? hasta, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
-                db.ExamenesPorMesAsync(hasta is null ? calendario.MesPorReportar : Mes.Crear(hasta), cancelacion))
+                db.ExamenesPorMesAsync(db.Reportes, hasta is null ? calendario.MesPorReportar : Mes.Crear(hasta), _ => true, cancelacion))
             .RequireAuthorization(Permisos.Supervisar).WithSummary("Exámenes hechos en los últimos seis meses, en todas las empresas");
         reportes.MapGet("empresa/{empresaId:int}", SumarEmpresaAsync)
-            .RequireAuthorization(Permisos.Supervisar).WithSummary("La suma de las órdenes de una empresa en un mes. Sin mes, el último que terminó");
+            .RequireAuthorization(Permisos.Supervisar).WithSummary("Una empresa en un mes: la suma de todas sus órdenes o, con «ordenes», solo de esas. Sin mes, el último que terminó");
         reportes.MapGet("{id:int}", VerAsync).WithSummary("El reporte sumado de una orden, con lo que puso cada médico");
         reportes.MapGet("{id:int}/historial", HistorialAsync).RequireAuthorization(Permisos.Supervisar).WithSummary("Quién hizo qué, cuándo y por qué");
 
@@ -49,8 +49,8 @@ public static class ReporteEndpoints
         await db.DetallarAsync(db.ReportesVisiblesPara(yo, calendario.Hoy), id, cancelacion) is { } reporte ? TypedResults.Ok(reporte) : TypedResults.NotFound();
 
     private static async Task<Results<Ok<ReporteDeEmpresa>, NotFound>> SumarEmpresaAsync(
-        int empresaId, string? mes, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
-        await db.SumarEmpresaAsync(empresaId, mes is null ? calendario.MesPorReportar : Mes.Crear(mes), cancelacion) is { } suma ? TypedResults.Ok(suma) : TypedResults.NotFound();
+        int empresaId, string? mes, int[] ordenes, InfMenDb db, Calendario calendario, CancellationToken cancelacion) =>
+        await db.SumarEmpresaAsync(empresaId, mes is null ? calendario.MesPorReportar : Mes.Crear(mes), ordenes, cancelacion) is { } suma ? TypedResults.Ok(suma) : TypedResults.NotFound();
 
     /// <summary>Todo reporte nace con un movimiento: si no hay ninguno, no existe.</summary>
     private static async Task<Results<Ok<List<MovimientoDto>>, NotFound>> HistorialAsync(int id, InfMenDb db, CancellationToken cancelacion) =>

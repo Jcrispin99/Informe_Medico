@@ -42,34 +42,52 @@ public static class ReporteConsultas
     public static async Task<Tablero> TableroAsync(this InfMenDb db, Mes mes, CancellationToken cancelacion)
     {
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
-        var delMes = db.Reportes.AsNoTracking().Where(r => r.Mes == mes);
-        var reportes = await delMes.Include(r => r.Empresa).Include(r => r.Entregas).ThenInclude(e => e.Medico)
-            .OrderBy(r => r.Empresa.RazonSocial).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
-        var llenos = await delMes.SelectMany(r => r.Entregas).Select(e => new { e.Id, Llenos = e.Valores.Count }).ToDictionaryAsync(e => e.Id, e => e.Llenos, cancelacion);
+        var deCifras = catalogo.Indicadores.Where(i => Grupos.DeCifras.Contains(i.Codigo)).Select(i => i.Id).ToList();
+        var anterior = mes.Anterior;
+        var deDosMeses = await db.Reportes.AsNoTracking().Where(r => r.Mes == mes || r.Mes == anterior)
+            .Include(r => r.Empresa).Include(r => r.Orden).Include(r => r.Entregas).ThenInclude(e => e.Medico)
+            .Include(r => r.Entregas).ThenInclude(e => e.Valores.Where(v => deCifras.Contains(v.IndicadorId)))
+            .AsSplitQuery().OrderBy(r => r.Empresa.RazonSocial).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
+        var reportes = deDosMeses.Where(r => r.Mes == mes).ToList();
+        var llenos = await db.Reportes.Where(r => r.Mes == mes).SelectMany(r => r.Entregas).Select(e => new { e.Id, Llenos = e.Valores.Count }).ToDictionaryAsync(e => e.Id, e => e.Llenos, cancelacion);
         var empresas = await db.Empresas.AsNoTracking().Include(e => e.Ordenes).Where(e => e.Activa).OrderBy(e => e.RazonSocial).ToListAsync(cancelacion);
 
         return new Tablero(
             mes.ToString(), mes.Limite,
-            [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.OrdenNumero, r.Estado, Avances(r, catalogo, e => llenos[e.Id])))],
-            [.. empresas.SelectMany(e => SinReporte(e, mes, [.. reportes.Where(r => r.EmpresaId == e.Id).Select(r => r.OrdenId)]))]);
+            [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.OrdenNumero, r.Estado, Examenes(r, catalogo), Avances(r, catalogo, e => llenos[e.Id])))],
+            [.. empresas.SelectMany(e => SinReporte(e, mes, [.. reportes.Where(r => r.EmpresaId == e.Id).Select(r => r.OrdenId)]))],
+            DeTodas(reportes, catalogo), DeTodas(deDosMeses.Where(r => r.Mes == anterior), catalogo));
     }
 
+    /// <summary>Cada empresa se suma con sus reglas, y después se juntan.</summary>
+    private static Cifras DeTodas(IEnumerable<Reporte> reportes, CatalogoVigente catalogo)
+    {
+        var empresas = reportes.GroupBy(r => r.EmpresaId).Select(g => new ConsolidadoDeEmpresa([.. g], catalogo)).ToList();
+        return Cifras.De(codigo => empresas.Select(e => e.Total(codigo)).LoQueHay());
+    }
+
+    private static long? Examenes(Reporte reporte, CatalogoVigente catalogo) => Cifras.De(new Consolidado(reporte, catalogo).Total).Examenes;
+
     /// <summary>Los últimos meses hasta el que se pide, del más antiguo al más nuevo.</summary>
-    public static async Task<List<ExamenesDelMes>> ExamenesPorMesAsync(this InfMenDb db, Mes hasta, CancellationToken cancelacion)
+    /// <param name="elegida">Qué órdenes se miran aparte del total.</param>
+    public static async Task<List<ExamenesDelMes>> ExamenesPorMesAsync(
+        this InfMenDb db, IQueryable<Reporte> reportes, Mes hasta, Func<int, bool> elegida, CancellationToken cancelacion)
     {
         var meses = new List<Mes> { hasta };
         while (meses.Count < MesesDelGrafico) meses.Insert(0, meses[0].Anterior);
 
         var hechos = db.Secciones.SelectMany(s => s.Indicadores).Where(i => Grupos.ExamenesHechos.Contains(i.Codigo)).Select(i => i.Id);
         var totales = await (
-            from reporte in db.Reportes
+            from reporte in reportes
             where meses.Contains(reporte.Mes)
             from entrega in reporte.Entregas
             where entrega.Estado != EstadoEntrega.Retirada
             from valor in entrega.Valores
             where hechos.Contains(valor.IndicadorId)
-            group (long)valor.Cantidad by reporte.Mes).ToDictionaryAsync(g => g.Key, g => g.Sum(), cancelacion);
-        return [.. meses.Select(m => new ExamenesDelMes(m.ToString(), totales.TryGetValue(m, out var total) ? total : null))];
+            group (long)valor.Cantidad by new { reporte.Mes, reporte.OrdenId } into g
+            select new { g.Key.Mes, g.Key.OrdenId, Hechos = (long?)g.Sum() }).ToListAsync(cancelacion);
+        return [.. meses.Select(m => new ExamenesDelMes(
+            m.ToString(), totales.Where(t => t.Mes == m).Select(t => t.Hechos).LoQueHay(), totales.Where(t => t.Mes == m && elegida(t.OrdenId)).Select(t => t.Hechos).LoQueHay()))];
     }
 
     /// <summary>Nulo si no hay un reporte con ese id entre los que se pasan.</summary>
@@ -97,18 +115,27 @@ public static class ReporteConsultas
     public static async Task<Consolidado?> ConsolidadoAnteriorAsync(this InfMenDb db, Reporte reporte, CatalogoVigente catalogo, CancellationToken cancelacion) =>
         reporte.Anterior(await db.DeEmpresaAsync(reporte.EmpresaId, reporte.Mes.Anterior, cancelacion)) is { } anterior ? new Consolidado(anterior, catalogo) : null;
 
-    /// <summary>Nulo si esa empresa no tiene reportes ese mes.</summary>
-    public static async Task<ReporteDeEmpresa?> SumarEmpresaAsync(this InfMenDb db, int empresaId, Mes mes, CancellationToken cancelacion)
+    /// <summary>Nulo si esa empresa no existe.</summary>
+    /// <param name="elegidas">Los ids de las órdenes que se suman. Si ese mes no hay ninguna de ellas, o son las únicas, se suman todas.</param>
+    public static async Task<ReporteDeEmpresa?> SumarEmpresaAsync(this InfMenDb db, int empresaId, Mes mes, int[] elegidas, CancellationToken cancelacion)
     {
-        var reportes = await db.DeEmpresaAsync(empresaId, mes, cancelacion);
-        if (reportes.Count == 0) return null;
+        if (await db.Empresas.AsNoTracking().Include(e => e.Ordenes).SingleOrDefaultAsync(e => e.Id == empresaId, cancelacion) is not { } empresa) return null;
 
-        var suma = new ConsolidadoDeEmpresa(reportes, await db.CargarCatalogoAsync(cancelacion));
+        var catalogo = await db.CargarCatalogoAsync(cancelacion);
+        var reportes = await db.DeEmpresaAsync(empresaId, mes, cancelacion);
+        var filtro = reportes.Select(r => r.OrdenId).Intersect(elegidas).ToHashSet();
+        bool Elegida(int orden) => filtro.Count == 0 || filtro.Count == reportes.Count || filtro.Contains(orden);
+        ConsolidadoDeEmpresa Sumar(IEnumerable<Reporte> varios) => new([.. varios.Where(r => Elegida(r.OrdenId))], catalogo);
+
+        var suma = Sumar(reportes);
         return new ReporteDeEmpresa(
-            Empresa(reportes[0]), mes.ToString(),
-            [.. reportes.Select(r => new OrdenDelMes(r.Id, r.OrdenNumero, r.Estado, suma.AlCierre(r)))],
-            [.. suma.Lineas.Select(l => new LineaDeEmpresaDto(l.Indicador.Codigo, l.Total, [.. l.Partes.Select(p => new ParteDeOrdenDto(p.Reporte.Id, p.Cantidad))]))],
-            suma.Calculados);
+            new EmpresaBreve(empresa.Id, empresa.RazonSocial), mes.ToString(),
+            [.. reportes.Select(r => new OrdenDelMes(r.OrdenId, r.Id, r.OrdenNumero, r.Estado, Elegida(r.OrdenId), suma.AlCierre(r), Examenes(r, catalogo)))],
+            empresa.Activa ? [.. SinReporte(empresa, mes, [.. reportes.Select(r => r.OrdenId)])] : [],
+            Cifras.De(suma.Total), Cifras.De(Sumar(await db.DeEmpresaAsync(empresaId, mes.Anterior, cancelacion)).Total),
+            await db.ExamenesPorMesAsync(db.Reportes.Where(r => r.EmpresaId == empresaId), mes, Elegida, cancelacion),
+            Calculados.Resultados(suma.Total), Calculados.Cronicas(suma.Total),
+            [.. suma.Lineas.Select(l => new LineaDeEmpresaDto(l.Indicador.Codigo, l.Total, [.. l.Partes.Select(p => new ParteDeOrdenDto(p.Reporte.Id, p.Cantidad))]))]);
     }
 
     private static Task<List<Reporte>> DeEmpresaAsync(this InfMenDb db, int empresaId, Mes mes, CancellationToken cancelacion) =>

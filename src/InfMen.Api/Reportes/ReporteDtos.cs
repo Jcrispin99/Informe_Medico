@@ -36,10 +36,12 @@ public sealed record EmpresaBreve(int Id, string RazonSocial);
 
 // --- Lo que ve el supervisor
 
-public sealed record Tablero(string Mes, DateOnly Limite, IReadOnlyList<ReporteResumen> Reportes, IReadOnlyList<EmpresaSinReporte> SinReporte);
+/// <summary>Las cifras son de todas las empresas, y Anterior las del mes previo.</summary>
+public sealed record Tablero(
+    string Mes, DateOnly Limite, IReadOnlyList<ReporteResumen> Reportes, IReadOnlyList<EmpresaSinReporte> SinReporte, Cifras Cifras, Cifras Anterior);
 
-/// <summary>Exámenes hechos en todas las empresas. Sin total, nadie llenó ese mes.</summary>
-public sealed record ExamenesDelMes(string Mes, long? Total);
+/// <summary>Exámenes hechos en un mes: todos, y los de las órdenes elegidas. Sin total, nadie llenó ese mes.</summary>
+public sealed record ExamenesDelMes(string Mes, long? Total, long? Elegidos);
 
 /// <summary>Qué le falta a una empresa o a una de sus órdenes para tener el reporte de un mes.</summary>
 public enum QueFalta { Orden, Titular, Abrir }
@@ -47,7 +49,7 @@ public enum QueFalta { Orden, Titular, Abrir }
 /// <summary>Una orden sin reporte o, sin número, una empresa que no tiene orden ese mes.</summary>
 public sealed record EmpresaSinReporte(int Id, string RazonSocial, string? OrdenNumero, QueFalta Falta, string Motivo);
 
-public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, string OrdenNumero, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
+public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, string OrdenNumero, EstadoReporte Estado, long? Examenes, IReadOnlyList<Avance> Entregas);
 
 /// <summary>Cómo va la entrega de un médico.</summary>
 public sealed record Avance(
@@ -61,12 +63,14 @@ public sealed record LineaDto(string Codigo, long? Total, IReadOnlyList<ParteDto
 
 public sealed record ParteDto(int MedicoId, string Medico, int Cantidad, string? Detalle);
 
-/// <summary>La suma de todas las órdenes de una empresa en un mes.</summary>
+/// <summary>Una empresa en un mes: la suma de las órdenes elegidas. Las demás solo se nombran, con sus exámenes, para poder elegirlas.</summary>
 public sealed record ReporteDeEmpresa(
-    EmpresaBreve Empresa, string Mes, IReadOnlyList<OrdenDelMes> Ordenes, IReadOnlyList<LineaDeEmpresaDto> Indicadores, IReadOnlyList<Calculado> Calculados);
+    EmpresaBreve Empresa, string Mes, IReadOnlyList<OrdenDelMes> Ordenes, IReadOnlyList<EmpresaSinReporte> SinReporte,
+    Cifras Cifras, Cifras Anterior, IReadOnlyList<ExamenesDelMes> Meses, IReadOnlyList<Resultado> Resultados, IReadOnlyList<Calculado> Cronicas,
+    IReadOnlyList<LineaDeEmpresaDto> Indicadores);
 
-/// <summary>AlCierre es falso si terminó antes de fin de mes y otra siguió: lo que se cuenta al cierre, como el total de trabajadores, no se le suma.</summary>
-public sealed record OrdenDelMes(int ReporteId, string Numero, EstadoReporte Estado, bool AlCierre);
+/// <summary>AlCierre es falso si terminó antes de fin de mes y otra elegida siguió: lo que se cuenta al cierre, como el total de trabajadores, no se le suma.</summary>
+public sealed record OrdenDelMes(int Id, int ReporteId, string Numero, EstadoReporte Estado, bool Elegida, bool AlCierre, long? Examenes);
 
 public sealed record LineaDeEmpresaDto(string Codigo, long? Total, IReadOnlyList<ParteDeOrdenDto> Partes);
 
