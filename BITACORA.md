@@ -2,6 +2,35 @@
 
 Qué se hizo y por qué. Lo más nuevo, arriba.
 
+## 2026-12-19 · Primero todas las empresas, y en cada una se eligen las órdenes
+
+Lo pidió el dueño del proyecto: al entrar a ver reportes lo normal es ver todas las empresas, y dentro de una poder elegir si se ve con todas sus órdenes, con una o con varias. Aprobó antes el diseño.
+
+| Qué | Por qué |
+|---|---|
+| El supervisor empieza en «Todas las empresas», con las cifras del mes juntas y las del mes anterior al lado | Es lo primero que quiere ver. «Por orden» sigue a un toque |
+| Una empresa abre su propia pantalla, también si todavía no tiene reportes ese mes | Ahí dice qué le falta y lleva a su ficha |
+| Las órdenes se eligen con botones: todas, una o varias. También tocando el anillo | Ninguna elegida es lo mismo que todas |
+| La suma la hace el servidor, con las órdenes elegidas | Quién se cuenta al cierre del mes depende de qué órdenes se juntan. Esa regla ya vive ahí, y sumar en la pantalla la repetiría |
+| Lo elegido va en la dirección: `#/empresa/ID/MES/60,61` | Se conserva al recargar, al cambiar de mes y al pasar el enlace. No agrega pasos al botón de volver |
+| Las cifras viven en `Cifras.cs`, y «Todas las empresas» suma a cada una con sus reglas y después las junta | El mismo número sale igual en las dos pantallas |
+| En «Exámenes por mes», la parte de las órdenes que no se eligieron queda hueca | Se ve cuánto pesa lo elegido sin perder el total |
+| La tabla de indicadores va por secciones | Son 71 filas, y de una empresa se mira una parte cada vez |
+
+**A tener en cuenta**
+
+- Si una orden terminó a mitad de mes y otra siguió, sus trabajadores no se suman al total. Si se elige sola, sí se cuentan. Por eso la suma de las órdenes vistas una por una puede dar más que la empresa entera, y la pantalla lo avisa.
+- `GET /api/reportes/empresa/{id}` cambió de forma: las cifras, los meses, los resultados y las crónicas vienen calculados. Una empresa sin reportes responde con la lista vacía, no con un 404.
+
+**Cómo se comprobó**
+
+- 205 pruebas de la API en SQLite y las mismas en PostgreSQL 16. 272 de las pantallas.
+- `herramientas/probar-con-postgres.sh` completo: 35 comprobaciones, dos nuevas para elegir órdenes.
+- Mutaciones en la API: sobreviven 3 de 116. Una era un orden que sobraba, y se quitó. Las otras dos están en líneas que no cambiaron.
+- Mutaciones en las pantallas: la primera vuelta encontró huecos. Ninguna prueba notaba una barra con la altura equivocada ni un aviso vacío. Con 25 pruebas más, de 791 sobreviven unas 45, casi todas nombres de clase, que son apariencia.
+- CRAP: ninguna función nueva pasa de 10. El dibujo del anillo se separó de su luz por eso, y se comparó con el anterior en 384 combinaciones: sale igual.
+- En un navegador, a 390 y 1440 px, con datos inventados: elegir una, varias y todas, el anillo, las barras, una empresa sin órdenes y el paso a «Por orden». Nada se corta ni se desborda.
+
 ## 2026-12-19 · En el VPS, con PostgreSQL
 
 Lo pidió el dueño del proyecto: tenerlo solo en su VPS, con el PostgreSQL que ya estaba ahí, y subirlo desde GitHub.

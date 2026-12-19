@@ -192,10 +192,10 @@ systemctl start infmen
 | `PUT /api/entregas/{id}/valores` | Guardar solo lo que cambió. Sin `cantidad`, el campo queda vacío | Médico, solo las suyas. Administrador, todas |
 | `POST /api/entregas/{id}/sin-actividad` | Poner 0 en lo vacío de una sección, o en todo si no se indica | Médico, solo las suyas. Administrador, todas |
 | `POST /api/entregas/{id}/enviar` | Enviar. No puede quedar nada vacío | Médico, solo las suyas. Administrador, todas |
-| `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada orden. Sin `mes`, el último que terminó | Supervisor y administrador |
+| `GET /api/reportes?mes=2026-11` | Tablero: cómo va cada orden y cuántos exámenes lleva, y las cifras del mes y del anterior en todas las empresas. Sin `mes`, el último que terminó | Supervisor y administrador |
 | `GET /api/reportes/examenes?hasta=2026-11` | Exámenes hechos en los seis meses hasta ese, en todas las empresas | Supervisor y administrador |
 | `GET /api/reportes/{id}` | El reporte de una orden, con lo de cada médico y los calculados | El médico, solo de sus empresas |
-| `GET /api/reportes/empresa/{id}?mes=2026-11` | La suma de las órdenes de una empresa, con lo de cada una | Supervisor y administrador |
+| `GET /api/reportes/empresa/{id}?mes=2026-11&ordenes=5&ordenes=7` | Una empresa en un mes: la suma de esas órdenes, por su id. Sin `ordenes`, la de todas | Supervisor y administrador |
 | `GET /api/reportes/{id}/historial` | Quién hizo qué, cuándo y por qué | Supervisor y administrador |
 | `POST /api/reportes/abrir` | Abrir un mes. Se puede repetir: solo agrega lo que falta | Supervisor y administrador |
 | `POST /api/reportes/{id}/entregas/{entregaId}/devolver` o `/retirar` | Pedir una corrección o sacar a un médico ausente | Supervisor y administrador |

@@ -347,12 +347,12 @@ El consolidado de cada orden y la suma de cada empresa **se calculan** a partir 
 | P1 | Ingreso | Todos | Entrar con correo y contraseña |
 | P2 | Mis empresas del mes | Médico | Qué le falta: sin empezar, borrador (45 de 71), enviada o devuelta |
 | P3 | **Llenado mensual** | Médico | La pantalla principal |
-| P4 | Tablero del mes | Supervisor y administrador | Qué falta y quién está atrasado, **por orden** o **por empresa** |
+| P4 | Tablero del mes | Supervisor y administrador | Al entrar, los números de todas las empresas. Aparte, **por orden**, qué falta y quién está atrasado |
 | P5 | Consolidado de una orden | Supervisor y administrador | Columna por médico, total, y botones para devolver o cerrar |
 | P6 | Vista anual (en pausa) | Todos | Indicadores por 12 meses, acumulado y exportación |
 | P7 | Empresas | Supervisor y administrador | Lista y ficha: datos, logo, órdenes y médicos |
 | P8 | Usuarios y catálogo | Administrador | Cuentas, roles e indicadores |
-| P9 | Suma de una empresa | Supervisor y administrador | Columna por orden y total. Solo se mira: se decide en el reporte de cada orden |
+| P9 | Reporte de una empresa | Supervisor y administrador | Gráficos, cifras y tabla de todas sus órdenes o solo de las que se elijan. Solo se mira: se decide en el reporte de cada orden |
 
 **Lo que debe lograr P3**
 
