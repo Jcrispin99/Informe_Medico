@@ -11,8 +11,8 @@ public sealed record Linea(Indicador Indicador, IReadOnlyList<Parte> Partes)
 }
 
 /// <summary>
-/// El reporte sumado. Se calcula siempre desde las entregas y no se guarda, para que no difiera de lo que pusieron los médicos.
-/// Los datos de toda la empresa están solo en la entrega del titular, así que no se suman dos veces.
+/// El reporte de una orden, sumado. Se calcula siempre desde las entregas y no se guarda, para que no difiera de lo que pusieron los médicos.
+/// Los datos de toda la orden están solo en la entrega del titular, así que no se suman dos veces.
 /// </summary>
 public sealed class Consolidado
 {
@@ -27,7 +27,7 @@ public sealed class Consolidado
 
     public IReadOnlyList<Linea> Lineas { get; }
 
-    /// <summary>Lo que conviene mostrarle al médico el mes siguiente: lo suyo, o el dato de la empresa si lo llena el titular.</summary>
+    /// <summary>Lo que conviene mostrarle al médico el mes siguiente: lo suyo, o el dato de la orden si lo llena el titular.</summary>
     public long? ParaComparar(Indicador indicador, int medicoId)
     {
         var linea = _porCodigo[indicador.Codigo];
@@ -36,5 +36,5 @@ public sealed class Consolidado
 
     public IReadOnlyList<Calculado> Calculados => Reportes.Calculados.De(Total);
 
-    private long? Total(string codigo) => _porCodigo.GetValueOrDefault(codigo)?.Total;
+    public long? Total(string codigo) => _porCodigo.GetValueOrDefault(codigo)?.Total;
 }

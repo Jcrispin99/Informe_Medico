@@ -393,7 +393,7 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     }
 
     [Fact]
-    public async Task La_lista_muestra_la_orden_vigente_y_su_titular()
+    public async Task La_lista_muestra_las_ordenes_vigentes_y_sus_titulares()
     {
         var (empresa, titular) = await CrearConTitular();
         var ayer = Hoy.AddDays(-1);
@@ -402,11 +402,12 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
 
         await (await Ordenar(empresa.Id, "VIEJA", titular, Hoy.AddYears(-1), ayer)).Leer<EmpresaDetalle>();
         await (await Ordenar(empresa.Id, "FUTURA", titular, Hoy.AddDays(1))).Leer<EmpresaDetalle>();
-        Assert.Null((await Resumen()).OrdenVigente);
+        Assert.Empty((await Resumen()).OrdenesVigentes);
 
         // Empieza y termina hoy: los dos extremos cuentan.
         await (await Ordenar(empresa.Id, "DE HOY", titular, Hoy, Hoy)).Leer<EmpresaDetalle>();
-        Assert.Equal(new OrdenVigenteDto("DE HOY", "Persona de prueba"), (await Resumen()).OrdenVigente);
+        await (await Ordenar(empresa.Id, "ABIERTA", titular, ayer)).Leer<EmpresaDetalle>();
+        Assert.Equal([new OrdenVigenteDto("ABIERTA", "Persona de prueba"), new OrdenVigenteDto("DE HOY", "Persona de prueba")], (await Resumen()).OrdenesVigentes);
     }
 
     [Theory]

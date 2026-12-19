@@ -24,8 +24,9 @@ public static class EmpresaConsultas
                 e.Id, e.Ruc.Valor, e.RazonSocial, e.NombreComercial, e.Activa, e.Logo != null,
                 e.Ordenes
                     .Where(o => o.FechaContratacion <= hoy && (o.FechaFin == null || o.FechaFin >= hoy))
+                    .OrderBy(o => o.Numero)
                     .Select(o => new OrdenVigenteDto(o.Numero, o.Titular.Nombre))
-                    .FirstOrDefault()))
+                    .ToList()))
             .ToListAsync(cancelacion);
 
     public static Task<EmpresaDetalle?> DetallarAsync(this IQueryable<Empresa> empresas, int id, CancellationToken cancelacion) =>

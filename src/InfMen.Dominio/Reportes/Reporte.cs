@@ -65,6 +65,20 @@ public sealed class Reporte
 
     private int PorEnviar => _entregas.Count(e => e.Estado is EstadoEntrega.Borrador or EstadoEntrega.Devuelta);
 
+    /// <summary>Si la orden seguía vigente el último día del mes.</summary>
+    public bool LlegoAlCierre => Orden.VigenteEl(Mes.Ultimo);
+
+    /// <summary>
+    /// Con cuál de los reportes del mes anterior se compara este: el de su misma orden. Si la orden es nueva,
+    /// el de la única que había terminado antes, porque la renueva. Si terminaron varias, con ninguno.
+    /// </summary>
+    public Reporte? Anterior(IReadOnlyCollection<Reporte> delMesAnterior)
+    {
+        if (delMesAnterior.FirstOrDefault(r => r.OrdenId == OrdenId) is { } mismaOrden) return mismaOrden;
+        var terminadas = delMesAnterior.Where(r => r.Orden.TerminoAntesDe(Orden)).ToList();
+        return terminadas.Count == 1 ? terminadas[0] : null;
+    }
+
     public bool EsTitular(Entrega entrega) => entrega.MedicoId == TitularId;
 
     /// <summary>Agrega una entrega a cada médico que no la tenga. Se puede repetir.</summary>
@@ -122,7 +136,7 @@ public sealed class Reporte
         Decidir(new Movimiento(Accion.Retirada, autor) { MedicoId = entrega.MedicoId, Motivo = razon });
     }
 
-    /// <summary>Cambia el titular solo en este mes. Los datos de toda la empresa pasan al nuevo, que debe revisarlos.</summary>
+    /// <summary>Cambia el titular solo en este mes. Los datos de toda la orden pasan al nuevo, que debe revisarlos.</summary>
     public void CambiarTitular(int medicoId, string? motivo, CatalogoVigente catalogo, Autor autor)
     {
         ExigirSinCerrar();
@@ -133,7 +147,7 @@ public sealed class Reporte
 
         _entregas.Single(EsTitular).Pasar(catalogo.Indicadores.Except(catalogo.QueLlena(esTitular: false)), nueva);
         TitularId = medicoId;
-        if (nueva.Estado == EstadoEntrega.Enviada) nueva.Devolver("Ahora eres el médico titular de este mes: revisa los datos de toda la empresa y vuelve a enviar.");
+        if (nueva.Estado == EstadoEntrega.Enviada) nueva.Devolver("Ahora eres el médico titular de este mes: revisa los datos de toda la orden y vuelve a enviar.");
         Decidir(new Movimiento(Accion.TitularCambiado, autor) { MedicoId = medicoId, Motivo = razon });
     }
 

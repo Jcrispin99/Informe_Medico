@@ -1,5 +1,7 @@
+using System.Net;
 using InfMen.Api.Reportes;
 using InfMen.Dominio.Comun;
+using InfMen.Dominio.Reportes;
 
 namespace InfMen.Pruebas;
 
@@ -66,5 +68,177 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
         Assert.Equal(new[] { medicos[0].Id, hastaElCambio.Id }.Order(), MedicosDe(reportes["OS-1"]));
         Assert.Equal(new[] { medicos[0].Id, nuevo.Id }.Order(), MedicosDe(reportes["OS-2"]));
         Assert.Equal("OS-1", Assert.Single(await AbrirTodas(empresa, Pasado.Anterior)).Key);
+    }
+
+    // --- Lo que se ve de cada orden
+
+    [Fact]
+    public async Task El_tablero_muestra_cada_orden_y_dice_cuales_faltan_abrir()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-0", medicos[0].Id, Inicio);
+        await Abrir();
+        await Ordenar(empresa, "OS-3", medicos[0].Id, Inicio);
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Inicio);
+
+        var tablero = await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>();
+
+        Assert.Equal(["OS-0", "OS-1"], tablero.Reportes.Where(r => r.Empresa.Id == empresa).Select(r => r.OrdenNumero));
+        Assert.Equal([("OS-2", "Falta abrir el mes."), ("OS-3", "Falta abrir el mes.")], tablero.SinReporte.Where(e => e.Id == empresa).Select(e => (e.OrdenNumero, e.Motivo)));
+    }
+
+    [Fact]
+    public async Task Una_empresa_con_reporte_no_sale_como_sin_orden_aunque_luego_cambien_sus_fechas()
+    {
+        var (empresa, medicos) = await Preparar();
+        await AbrirPara(empresa);
+        await Terminar(empresa, medicos[0].Id, Pasado.Primero.AddDays(-1));
+
+        Assert.DoesNotContain((await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>()).SinReporte, e => e.Id == empresa);
+    }
+
+    [Fact]
+    public async Task El_medico_ve_una_entrega_por_orden_y_las_distingue_por_su_numero()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-0", medicos[0].Id, Inicio);
+        await AbrirTodas(empresa);
+
+        var mias = await (await medicos[0].Cliente.GetAsync($"/api/entregas?mes={Pasado}")).Leer<List<EntregaResumen>>();
+
+        Assert.Equal(["OS-0", "OS-1"], mias.Select(e => e.OrdenNumero));
+        Assert.Equal("OS-0", (await MiEntrega(medicos[0], orden: "OS-0")).OrdenNumero);
+    }
+
+    // --- El mes anterior
+
+    private static long? Anterior(EntregaDetalle entrega) => entrega.Valores.Single(v => v.Codigo == "0.2").MesAnterior;
+
+    [Fact]
+    public async Task El_mes_anterior_es_el_de_la_misma_orden()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Inicio);
+        await Ordenar(empresa, "OS-3", medicos[0].Id, Pasado.Primero);
+        await AbrirTodas(empresa, Pasado.Anterior);
+        await EntregarDe("OS-1", medicos[0], Pasado.Anterior, ("0.2", 80));
+        await EntregarDe("OS-2", medicos[0], Pasado.Anterior, ("0.2", 50));
+        await AbrirTodas(empresa);
+
+        Assert.Equal(80, Anterior(await MiEntrega(medicos[0], orden: "OS-1")));
+        Assert.Equal(50, Anterior(await MiEntrega(medicos[0], orden: "OS-2")));
+        Assert.Null(Anterior(await MiEntrega(medicos[0], orden: "OS-3")));
+    }
+
+    [Fact]
+    public async Task Una_orden_renovada_se_compara_con_la_que_termino_antes_de_que_empezara()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Terminar(empresa, medicos[0].Id, Pasado.Primero.AddDays(-1));
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Pasado.Primero);
+        await Ordenar(empresa, "OTRA-SEDE", medicos[0].Id, Inicio);
+        await AbrirTodas(empresa, Pasado.Anterior);
+        await EntregarDe("OS-1", medicos[0], Pasado.Anterior, ("0.2", 80));
+        await EntregarDe("OTRA-SEDE", medicos[0], Pasado.Anterior, ("0.2", 50));
+        await AbrirTodas(empresa);
+
+        Assert.Equal(80, Anterior(await MiEntrega(medicos[0], orden: "OS-2")));
+    }
+
+    [Fact]
+    public async Task Si_terminaron_dos_ordenes_no_se_adivina_cual_se_renovo()
+    {
+        var (empresa, medicos) = await Preparar();
+        var fin = Pasado.Primero.AddDays(-1);
+        await Terminar(empresa, medicos[0].Id, fin);
+        await Ordenar(empresa, "OTRA-SEDE", medicos[0].Id, Inicio, fin);
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Pasado.Primero);
+        await AbrirTodas(empresa, Pasado.Anterior);
+        await EntregarDe("OS-1", medicos[0], Pasado.Anterior, ("0.2", 80));
+        await AbrirTodas(empresa);
+
+        Assert.Null(Anterior(await MiEntrega(medicos[0])));
+    }
+
+    // --- La suma de la empresa
+
+    private async Task<ReporteDeEmpresa> Sumar(int empresa, string consulta = "") =>
+        await (await Supervisor.GetAsync($"/api/reportes/empresa/{empresa}{consulta}")).Leer<ReporteDeEmpresa>();
+
+    private static LineaDeEmpresaDto Linea(ReporteDeEmpresa suma, string codigo) => suma.Indicadores.Single(i => i.Codigo == codigo);
+
+    [Fact]
+    public async Task La_empresa_suma_sus_ordenes_porque_cada_una_tiene_otros_trabajadores()
+    {
+        var (empresa, medicos) = await Preparar(2);
+        await Ordenar(empresa, "OS-0", medicos[1].Id, Inicio);
+        var reportes = await AbrirTodas(empresa);
+        await EntregarDe("OS-1", medicos[0], null, ("0.2", 80), ("4.1", 20), ("1.1.1", 3));
+        await EntregarDe("OS-1", medicos[1], null, ("1.1.1", 4));
+        await EntregarDe("OS-0", medicos[1], null, ("0.2", 120), ("4.1", 10), ("1.1.1", 5));
+        await (await Cerrar(reportes["OS-1"].Id)).Leer<ReporteDetalle>();
+
+        var suma = await Sumar(empresa);
+
+        Assert.Equal((empresa, "Empresa", Pasado.ToString()), (suma.Empresa.Id, suma.Empresa.RazonSocial, suma.Mes));
+        Assert.Equal([("OS-0", EstadoReporte.Abierto, true), ("OS-1", EstadoReporte.Cerrado, true)], suma.Ordenes.Select(o => (o.Numero, o.Estado, o.AlCierre)));
+        Assert.Equal(71, suma.Indicadores.Count);
+        Assert.Equal((200, 12), (Linea(suma, "0.2").Total, Linea(suma, "1.1.1").Total));
+        Assert.Equal([(reportes["OS-0"].Id, 5), (reportes["OS-1"].Id, 7)], Linea(suma, "1.1.1").Partes.Select(p => (p.ReporteId, p.Cantidad)));
+        Assert.Equal(15, suma.Calculados.Single(c => c.Nombre == "Trabajadores con sobrepeso").Valor);
+    }
+
+    [Fact]
+    public async Task Lo_que_se_cuenta_al_cierre_del_mes_no_suma_la_orden_que_ya_termino()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Terminar(empresa, medicos[0].Id, Pasado.Ultimo.AddDays(-1));
+        await Ordenar(empresa, "OS-2", medicos[0].Id, Pasado.Ultimo);
+        await AbrirTodas(empresa);
+        await EntregarDe("OS-1", medicos[0], null, ("0.2", 80), ("1.1.1", 3));
+        await EntregarDe("OS-2", medicos[0], null, ("0.2", 82), ("1.1.1", 1));
+
+        var suma = await Sumar(empresa, $"?mes={Pasado}");
+
+        Assert.Equal([("OS-1", false), ("OS-2", true)], suma.Ordenes.Select(o => (o.Numero, o.AlCierre)));
+        Assert.Equal((82, 4), (Linea(suma, "0.2").Total, Linea(suma, "1.1.1").Total));
+        Assert.Equal([80, 82], Linea(suma, "0.2").Partes.Select(p => p.Cantidad));
+    }
+
+    [Fact]
+    public async Task Si_ninguna_orden_llego_al_cierre_vale_lo_que_dejaron()
+    {
+        var (empresa, medicos) = await Preparar();
+        await Terminar(empresa, medicos[0].Id, Pasado.Primero);
+        await AbrirTodas(empresa);
+        await EntregarDe("OS-1", medicos[0], null, ("0.2", 80));
+
+        var suma = await Sumar(empresa);
+
+        Assert.Equal((80, true), (Linea(suma, "0.2").Total, suma.Ordenes.Single().AlCierre));
+    }
+
+    [Fact]
+    public async Task Lo_que_nadie_lleno_queda_vacio_en_la_suma()
+    {
+        var (empresa, medicos) = await Preparar();
+        await AbrirTodas(empresa);
+
+        var suma = await Sumar(empresa);
+
+        Assert.All(suma.Indicadores, i => Assert.Null(i.Total));
+        Assert.All(suma.Indicadores, i => Assert.Empty(i.Partes));
+    }
+
+    [Fact]
+    public async Task La_suma_de_la_empresa_es_para_supervision_y_pide_un_mes_con_reportes()
+    {
+        var (empresa, medicos) = await Preparar();
+        await AbrirTodas(empresa);
+
+        await medicos[0].Cliente.GetAsync($"/api/reportes/empresa/{empresa}").Rechaza(HttpStatusCode.Forbidden);
+        await Supervisor.GetAsync($"/api/reportes/empresa/{empresa}?mes=ayer").Rechaza(HttpStatusCode.BadRequest, "2026-11");
+        await Supervisor.GetAsync($"/api/reportes/empresa/{empresa}?mes=2001-01").Rechaza(HttpStatusCode.NotFound);
+        await Supervisor.GetAsync("/api/reportes/empresa/999999").Rechaza(HttpStatusCode.NotFound);
     }
 }

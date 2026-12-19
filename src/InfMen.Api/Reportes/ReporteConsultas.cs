@@ -21,6 +21,7 @@ public static class ReporteConsultas
     public static IQueryable<Reporte> Completos(this IQueryable<Reporte> reportes) =>
         reportes
             .Include(r => r.Empresa)
+            .Include(r => r.Orden)
             .Include(r => r.CerradoPor)
             .Include(r => r.Entregas).ThenInclude(e => e.Medico)
             .Include(r => r.Entregas).ThenInclude(e => e.Valores)
@@ -41,15 +42,15 @@ public static class ReporteConsultas
     {
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
         var delMes = db.Reportes.AsNoTracking().Where(r => r.Mes == mes);
-        var reportes = await delMes.Include(r => r.Empresa).Include(r => r.Entregas).ThenInclude(e => e.Medico).OrderBy(r => r.Empresa.RazonSocial).ToListAsync(cancelacion);
+        var reportes = await delMes.Include(r => r.Empresa).Include(r => r.Entregas).ThenInclude(e => e.Medico)
+            .OrderBy(r => r.Empresa.RazonSocial).ThenBy(r => r.EmpresaId).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
         var llenos = await delMes.SelectMany(r => r.Entregas).Select(e => new { e.Id, Llenos = e.Valores.Count }).ToDictionaryAsync(e => e.Id, e => e.Llenos, cancelacion);
-        var sinReporte = await db.Empresas.AsNoTracking().Include(e => e.Ordenes)
-            .Where(e => e.Activa && !delMes.Any(r => r.EmpresaId == e.Id)).OrderBy(e => e.RazonSocial).ToListAsync(cancelacion);
+        var empresas = await db.Empresas.AsNoTracking().Include(e => e.Ordenes).Where(e => e.Activa).OrderBy(e => e.RazonSocial).ToListAsync(cancelacion);
 
         return new Tablero(
             mes.ToString(), mes.Limite,
-            [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.Estado, Avances(r, catalogo, e => llenos[e.Id])))],
-            [.. sinReporte.Select(e => SinReporte(e, tieneOrden: e.OrdenesDe(mes).Any()))]);
+            [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.OrdenNumero, r.Estado, Avances(r, catalogo, e => llenos[e.Id])))],
+            [.. empresas.SelectMany(e => SinReporte(e, mes, [.. reportes.Where(r => r.EmpresaId == e.Id).Select(r => r.OrdenId)]))]);
     }
 
     /// <summary>Los últimos meses hasta el que se pide, del más antiguo al más nuevo.</summary>
@@ -91,18 +92,36 @@ public static class ReporteConsultas
                 m.Cuando, m.Usuario == null ? "Sistema" : m.Usuario.Nombre, m.Accion, m.Medico == null ? null : m.Medico.Nombre, m.Codigo, m.Antes, m.Despues, m.Motivo))
             .ToListAsync(cancelacion);
 
-    /// <summary>El mes anterior de la misma empresa. Nulo si no hubo reporte.</summary>
-    public static async Task<Consolidado?> ConsolidadoAnteriorAsync(this InfMenDb db, Reporte reporte, CatalogoVigente catalogo, CancellationToken cancelacion)
+    /// <summary>El mes anterior, sumado. Nulo si no hubo un reporte con el que se pueda comparar.</summary>
+    public static async Task<Consolidado?> ConsolidadoAnteriorAsync(this InfMenDb db, Reporte reporte, CatalogoVigente catalogo, CancellationToken cancelacion) =>
+        reporte.Anterior(await db.DeEmpresaAsync(reporte.EmpresaId, reporte.Mes.Anterior, cancelacion)) is { } anterior ? new Consolidado(anterior, catalogo) : null;
+
+    /// <summary>Nulo si esa empresa no tiene reportes ese mes.</summary>
+    public static async Task<ReporteDeEmpresa?> SumarEmpresaAsync(this InfMenDb db, int empresaId, Mes mes, CancellationToken cancelacion)
     {
-        var mes = reporte.Mes.Anterior;
-        var anterior = await db.Reportes.AsNoTracking().Completos().SingleOrDefaultAsync(r => r.EmpresaId == reporte.EmpresaId && r.Mes == mes, cancelacion);
-        return anterior is null ? null : new Consolidado(anterior, catalogo);
+        var reportes = await db.DeEmpresaAsync(empresaId, mes, cancelacion);
+        if (reportes.Count == 0) return null;
+
+        var suma = new ConsolidadoDeEmpresa(reportes, await db.CargarCatalogoAsync(cancelacion));
+        return new ReporteDeEmpresa(
+            Empresa(reportes[0]), mes.ToString(),
+            [.. reportes.Select(r => new OrdenDelMes(r.Id, r.OrdenNumero, r.Estado, suma.AlCierre(r)))],
+            [.. suma.Lineas.Select(l => new LineaDeEmpresaDto(l.Indicador.Codigo, l.Total, [.. l.Partes.Select(p => new ParteDeOrdenDto(p.Reporte.Id, p.Cantidad))]))],
+            suma.Calculados);
     }
+
+    private static Task<List<Reporte>> DeEmpresaAsync(this InfMenDb db, int empresaId, Mes mes, CancellationToken cancelacion) =>
+        db.Reportes.AsNoTracking().Completos().Where(r => r.EmpresaId == empresaId && r.Mes == mes).OrderBy(r => r.OrdenNumero).ToListAsync(cancelacion);
 
     public static EmpresaBreve Empresa(Reporte reporte) => new(reporte.EmpresaId, reporte.Empresa.RazonSocial);
 
-    private static EmpresaSinReporte SinReporte(Empresa empresa, bool tieneOrden) =>
-        new(empresa.Id, empresa.RazonSocial, tieneOrden, tieneOrden ? "Falta abrir el mes." : "No tiene orden de servicio en ese mes.");
+    /// <summary>Las órdenes que faltan abrir. Si la empresa no tiene órdenes ni reportes ese mes, lo dice.</summary>
+    private static IEnumerable<EmpresaSinReporte> SinReporte(Empresa empresa, Mes mes, HashSet<int> abiertas)
+    {
+        var ordenes = empresa.OrdenesDe(mes).ToList();
+        if (ordenes.Count == 0 && abiertas.Count == 0) return [new(empresa.Id, empresa.RazonSocial, null, "No tiene orden de servicio en ese mes.")];
+        return ordenes.Where(o => !abiertas.Contains(o.Id)).OrderBy(o => o.Numero).Select(o => new EmpresaSinReporte(empresa.Id, empresa.RazonSocial, o.Numero, "Falta abrir el mes."));
+    }
 
     private static List<Avance> Avances(Reporte reporte, CatalogoVigente catalogo, Func<Entrega, int> llenos) =>
         [.. reporte.Entregas

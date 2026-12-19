@@ -5,7 +5,7 @@ public enum QuienLlena
     /// <summary>Cada médico pone lo suyo y el sistema suma.</summary>
     CadaMedico,
 
-    /// <summary>Dato de toda la empresa: un solo valor, lo pone el médico titular.</summary>
+    /// <summary>Dato de toda la orden: un solo valor, lo pone el médico titular.</summary>
     Titular
 }
 
@@ -13,7 +13,7 @@ public enum AcumuladoAnual
 {
     Suma,
 
-    /// <summary>Es una foto de la situación: en el año vale el último mes cerrado.</summary>
+    /// <summary>Es una foto de la situación al cierre del mes: en el año vale el último mes cerrado.</summary>
     UltimoMes
 }
 

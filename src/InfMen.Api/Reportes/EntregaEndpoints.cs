@@ -48,12 +48,12 @@ public static class EntregaEndpoints
 
         var catalogo = await db.CargarCatalogoAsync(cancelacion);
         var encontrados = await reportes.Include(r => r.Empresa).Include(r => r.Entregas.Where(e => e.MedicoId == id)).ThenInclude(e => e.Valores)
-            .OrderBy(r => r.Mes).ThenBy(r => r.Empresa.RazonSocial).ToListAsync(cancelacion);
+            .OrderBy(r => r.Mes).ThenBy(r => r.Empresa.RazonSocial).ThenBy(r => r.OrdenNumero).ToListAsync(cancelacion);
         return [.. encontrados.Select(r => Resumir(r, r.Entregas.Single(), catalogo))];
     }
 
     private static EntregaResumen Resumir(Reporte reporte, Entrega entrega, CatalogoVigente catalogo) => new(
-        entrega.Id, reporte.Id, ReporteConsultas.Empresa(reporte), reporte.Mes.ToString(), reporte.Mes.Limite, entrega.Estado, reporte.EsTitular(entrega),
+        entrega.Id, reporte.Id, ReporteConsultas.Empresa(reporte), reporte.OrdenNumero, reporte.Mes.ToString(), reporte.Mes.Limite, entrega.Estado, reporte.EsTitular(entrega),
         entrega.Valores.Count, catalogo.QueLlena(reporte.EsTitular(entrega)).Count, entrega.Observacion);
 
     /// <summary>Carga una entrega que puedo llenar, aplica el cambio y la devuelve como quedó.</summary>
@@ -77,7 +77,7 @@ public static class EntregaEndpoints
         var (reporte, entrega, catalogo, _) = hoja;
         var resumen = Resumir(reporte, entrega, catalogo);
         return new EntregaDetalle(
-            resumen.Id, resumen.ReporteId, entrega.Medico.Nombre, resumen.Empresa, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
+            resumen.Id, resumen.ReporteId, entrega.Medico.Nombre, resumen.Empresa, resumen.OrdenNumero, resumen.Mes, resumen.Limite, resumen.Estado, resumen.EsTitular, resumen.Llenos, resumen.Total, resumen.Observacion,
             [.. catalogo.QueLlena(resumen.EsTitular).Select(i => Campo(hoja, i))]);
     }
 

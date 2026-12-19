@@ -41,9 +41,10 @@ public sealed record Tablero(string Mes, DateOnly Limite, IReadOnlyList<ReporteR
 /// <summary>Exámenes hechos en todas las empresas. Sin total, nadie llenó ese mes.</summary>
 public sealed record ExamenesDelMes(string Mes, long? Total);
 
-public sealed record EmpresaSinReporte(int Id, string RazonSocial, bool TieneOrden, string Motivo);
+/// <summary>Una orden sin abrir o, sin número, una empresa que no tiene orden ese mes.</summary>
+public sealed record EmpresaSinReporte(int Id, string RazonSocial, string? OrdenNumero, string Motivo);
 
-public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
+public sealed record ReporteResumen(int Id, EmpresaBreve Empresa, string OrdenNumero, EstadoReporte Estado, IReadOnlyList<Avance> Entregas);
 
 /// <summary>Cómo va la entrega de un médico.</summary>
 public sealed record Avance(
@@ -57,16 +58,27 @@ public sealed record LineaDto(string Codigo, long? Total, IReadOnlyList<ParteDto
 
 public sealed record ParteDto(int MedicoId, string Medico, int Cantidad, string? Detalle);
 
+/// <summary>La suma de todas las órdenes de una empresa en un mes.</summary>
+public sealed record ReporteDeEmpresa(
+    EmpresaBreve Empresa, string Mes, IReadOnlyList<OrdenDelMes> Ordenes, IReadOnlyList<LineaDeEmpresaDto> Indicadores, IReadOnlyList<Calculado> Calculados);
+
+/// <summary>AlCierre es falso si terminó antes de fin de mes y otra siguió: lo que se cuenta al cierre, como el total de trabajadores, no se le suma.</summary>
+public sealed record OrdenDelMes(int ReporteId, string Numero, EstadoReporte Estado, bool AlCierre);
+
+public sealed record LineaDeEmpresaDto(string Codigo, long? Total, IReadOnlyList<ParteDeOrdenDto> Partes);
+
+public sealed record ParteDeOrdenDto(int ReporteId, long Cantidad);
+
 public sealed record MovimientoDto(
     DateTimeOffset Cuando, string Quien, Accion Accion, string? Medico, string? Codigo, string? Antes, string? Despues, string? Motivo);
 
 // --- Lo que ve el médico
 
 public sealed record EntregaResumen(
-    int Id, int ReporteId, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion);
+    int Id, int ReporteId, EmpresaBreve Empresa, string OrdenNumero, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion);
 
 public sealed record EntregaDetalle(
-    int Id, int ReporteId, string Medico, EmpresaBreve Empresa, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion,
+    int Id, int ReporteId, string Medico, EmpresaBreve Empresa, string OrdenNumero, string Mes, DateOnly Limite, EstadoEntrega Estado, bool EsTitular, int Llenos, int Total, string? Observacion,
     IReadOnlyList<ValorDto> Valores);
 
 /// <summary>Un campo por llenar. Sin cantidad, está vacío.</summary>

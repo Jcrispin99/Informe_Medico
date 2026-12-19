@@ -24,7 +24,7 @@ public sealed record OrdenDatos(string? Numero, DateOnly? FechaContratacion, Dat
 }
 
 public sealed record EmpresaResumen(
-    int Id, string Ruc, string RazonSocial, string? NombreComercial, bool Activa, bool TieneLogo, OrdenVigenteDto? OrdenVigente);
+    int Id, string Ruc, string RazonSocial, string? NombreComercial, bool Activa, bool TieneLogo, IReadOnlyList<OrdenVigenteDto> OrdenesVigentes);
 
 public sealed record OrdenVigenteDto(string Numero, string Titular);
 

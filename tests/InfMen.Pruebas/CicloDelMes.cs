@@ -67,10 +67,10 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
 
     protected async Task<ReporteDetalle> Ver(int reporte) => await (await Supervisor.GetAsync($"/api/reportes/{reporte}")).Leer<ReporteDetalle>();
 
-    protected static async Task<EntregaDetalle> MiEntrega(Medico medico, Mes? mes = null)
+    protected static async Task<EntregaDetalle> MiEntrega(Medico medico, Mes? mes = null, string? orden = null)
     {
         var mias = await (await medico.Cliente.GetAsync($"/api/entregas?mes={mes ?? Pasado}")).Leer<List<EntregaResumen>>();
-        return await (await medico.Cliente.GetAsync($"/api/entregas/{mias.Single().Id}")).Leer<EntregaDetalle>();
+        return await (await medico.Cliente.GetAsync($"/api/entregas/{mias.Single(e => orden is null || e.OrdenNumero == orden).Id}")).Leer<EntregaDetalle>();
     }
 
     protected static Task<HttpResponseMessage> Guardar(Medico medico, int entrega, params (string Codigo, int? Cantidad)[] valores) =>
@@ -82,9 +82,12 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
         medico.Cliente.PostAsJsonAsync($"/api/entregas/{entrega}/sin-actividad", new SinActividadDatos(seccion));
 
     /// <summary>Guarda esos valores, pone en 0 el resto y envía.</summary>
-    protected static async Task<EntregaDetalle> Entregar(Medico medico, Mes? mes = null, params (string Codigo, int? Cantidad)[] valores)
+    protected static Task<EntregaDetalle> Entregar(Medico medico, Mes? mes = null, params (string Codigo, int? Cantidad)[] valores) =>
+        EntregarDe(null, medico, mes, valores);
+
+    protected static async Task<EntregaDetalle> EntregarDe(string? orden, Medico medico, Mes? mes = null, params (string Codigo, int? Cantidad)[] valores)
     {
-        var id = (await MiEntrega(medico, mes)).Id;
+        var id = (await MiEntrega(medico, mes, orden)).Id;
         await (await Guardar(medico, id, valores)).Leer<EntregaDetalle>();
         await (await SinActividad(medico, id)).Leer<EntregaDetalle>();
         return await (await Enviar(medico, id)).Leer<EntregaDetalle>();

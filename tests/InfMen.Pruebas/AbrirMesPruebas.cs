@@ -64,13 +64,13 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
         var (sinAbrir, _) = await Preparar();
 
         var faltaOrden = tablero.SinReporte.Single(e => e.Id == sinOrden);
-        Assert.False(faltaOrden.TieneOrden);
+        Assert.Null(faltaOrden.OrdenNumero);
         Assert.Contains("orden de servicio", faltaOrden.Motivo);
         Assert.DoesNotContain(tablero.SinReporte, e => e.Id == inactiva.Id);
         tablero = await (await Supervisor.GetAsync("/api/reportes")).Leer<Tablero>();
         Assert.Equal((Pasado.ToString(), Pasado.Limite), (tablero.Mes, tablero.Limite));
         var faltaAbrir = tablero.SinReporte.Single(e => e.Id == sinAbrir);
-        Assert.True(faltaAbrir.TieneOrden);
+        Assert.Equal("OS-1", faltaAbrir.OrdenNumero);
         Assert.Contains("abrir", faltaAbrir.Motivo);
         Assert.DoesNotContain(tablero.Reportes, r => r.Empresa.Id == sinAbrir);
     }
@@ -133,13 +133,13 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
         var empresa = (await (await Admin.PostAsJsonAsync("/api/empresas", new EmpresaDatos(RucPruebas.Nuevo(), "Sin orden aún"))).Leer<EmpresaDetalle>()).Id;
         var medico = await Contratar(empresa, null);
         await AbrirSolo();
-        Assert.False((await VerTablero(actual)).SinReporte.Single(e => e.Id == empresa).TieneOrden);
+        Assert.Null((await VerTablero(actual)).SinReporte.Single(e => e.Id == empresa).OrdenNumero);
 
         await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos("OS-1", actual.Primero, null, medico.Id))).Leer<EmpresaDetalle>();
         await AbrirSolo();
 
         Assert.Equal(medico.Id, (await VerTablero(actual)).Reportes.Single(r => r.Empresa.Id == empresa).Entregas.Single().Medico.Id);
-        Assert.False((await VerTablero(Pasado)).SinReporte.Single(e => e.Id == empresa).TieneOrden);
+        Assert.Null((await VerTablero(Pasado)).SinReporte.Single(e => e.Id == empresa).OrdenNumero);
     }
 
     private async Task AbrirSolo()
