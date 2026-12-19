@@ -86,11 +86,12 @@ public sealed class InfMenDb(DbContextOptions<InfMenDb> opciones) : DbContext(op
         modelo.Entity<Reporte>(r =>
         {
             r.Property(x => x.Mes).HasConversion(m => m.ToString(), t => Mes.Crear(t)).HasMaxLength(Mes.Largo);
-            r.HasIndex(x => new { x.EmpresaId, x.Mes }).IsUnique();
+            r.HasIndex(x => new { x.OrdenId, x.Mes }).IsUnique();
             r.HasIndex(x => x.Mes);
             r.Property(x => x.OrdenNumero).HasMaxLength(OrdenServicio.LargoNumero);
             r.Property(x => x.Version).IsConcurrencyToken();
             r.HasOne(x => x.Empresa).WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne(x => x.Orden).WithMany().HasForeignKey(x => x.OrdenId).OnDelete(DeleteBehavior.Restrict);
             r.HasOne<Usuario>().WithMany().HasForeignKey(x => x.TitularId).OnDelete(DeleteBehavior.Restrict);
             r.HasOne(x => x.CerradoPor).WithMany().HasForeignKey(x => x.CerradoPorId).OnDelete(DeleteBehavior.Restrict);
         });

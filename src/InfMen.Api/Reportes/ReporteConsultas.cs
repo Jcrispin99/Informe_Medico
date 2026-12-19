@@ -49,7 +49,7 @@ public static class ReporteConsultas
         return new Tablero(
             mes.ToString(), mes.Limite,
             [.. reportes.Select(r => new ReporteResumen(r.Id, Empresa(r), r.Estado, Avances(r, catalogo, e => llenos[e.Id])))],
-            [.. sinReporte.Select(e => SinReporte(e, tieneOrden: e.OrdenDe(mes) is not null))]);
+            [.. sinReporte.Select(e => SinReporte(e, tieneOrden: e.OrdenesDe(mes).Any()))]);
     }
 
     /// <summary>Los últimos meses hasta el que se pide, del más antiguo al más nuevo.</summary>

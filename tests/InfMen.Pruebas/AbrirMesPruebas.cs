@@ -169,21 +169,6 @@ public sealed class AbrirMesPruebas(ApiDePrueba api) : CicloDelMes(api)
     }
 
     [Fact]
-    public async Task Si_cambio_la_orden_a_mitad_de_mes_vale_la_ultima()
-    {
-        var (empresa, medicos) = await Preparar(2);
-        var orden = (await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.Single().Id;
-        var cambio = Pasado.Primero.AddDays(10);
-        await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden}", new OrdenDatos("OS-1", Inicio, cambio.AddDays(-1), medicos[0].Id))).Leer<EmpresaDetalle>();
-        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos("OS-2", cambio, null, medicos[1].Id))).Leer<EmpresaDetalle>();
-
-        var reporte = await Ver((await AbrirPara(empresa)).Id);
-
-        Assert.Equal(("OS-2", medicos[1].Id), (reporte.OrdenNumero, reporte.Entregas.Single(e => e.EsTitular).Medico.Id));
-        Assert.Equal("OS-1", (await Ver((await AbrirPara(empresa, Pasado.Anterior)).Id)).OrdenNumero);
-    }
-
-    [Fact]
     public async Task El_tablero_va_por_orden_alfabetico_y_cada_empresa_sale_una_vez()
     {
         var conReporte = new[] { (await Preparar(nombre: "Zeta")).Empresa, (await Preparar(nombre: "Alfa")).Empresa };

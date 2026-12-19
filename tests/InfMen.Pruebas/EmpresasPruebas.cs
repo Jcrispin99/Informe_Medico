@@ -323,16 +323,14 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
     }
 
     [Fact]
-    public async Task Dos_ordenes_no_pueden_estar_vigentes_a_la_vez()
+    public async Task Una_empresa_puede_tener_varias_ordenes_a_la_vez()
     {
         var (empresa, titular) = await CrearConTitular();
-        var primera = (await (await Ordenar(empresa.Id, "OS-1", titular, Dia(1, 1))).Leer<EmpresaDetalle>()).Ordenes.Single();
+        await (await Ordenar(empresa.Id, "OS-1", titular, Dia(1, 1))).Leer<EmpresaDetalle>();
 
-        await Ordenar(empresa.Id, "OS-2", titular, Dia(7, 1)).Rechaza(HttpStatusCode.BadRequest, "OS-1 y OS-2");
+        var conDos = await (await Ordenar(empresa.Id, "OS-2", titular, Dia(7, 1))).Leer<EmpresaDetalle>();
 
-        await (await _admin.PutAsJsonAsync($"/api/empresas/{empresa.Id}/ordenes/{primera.Id}", new OrdenDatos("OS-1", Dia(1, 1), Dia(6, 30), titular))).Leer<EmpresaDetalle>();
-        var renovada = await (await Ordenar(empresa.Id, "OS-2", titular, Dia(7, 1))).Leer<EmpresaDetalle>();
-        Assert.Equal(["OS-2", "OS-1"], renovada.Ordenes.Select(o => o.Numero));
+        Assert.Equal(["OS-2", "OS-1"], conDos.Ordenes.Select(o => o.Numero));
     }
 
     [Fact]
@@ -345,7 +343,6 @@ public sealed class EmpresasPruebas(ApiDePrueba api) : IClassFixture<ApiDePrueba
         Task<HttpResponseMessage> Corregir(string numero, DateOnly desde, int medico) =>
             _admin.PutAsJsonAsync($"/api/empresas/{empresa.Id}/ordenes/{segunda.Id}", new OrdenDatos(numero, desde, null, medico));
 
-        await Corregir("OS-2", Dia(6, 30), titular).Rechaza(HttpStatusCode.BadRequest, "se cruzan");
         await Corregir("OS-1", Dia(7, 1), titular).Rechaza(HttpStatusCode.Conflict, "OS-1");
         await Corregir("OS-2", Dia(7, 1), ajeno).Rechaza(HttpStatusCode.BadRequest, "titular");
 

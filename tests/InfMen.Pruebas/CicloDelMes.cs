@@ -47,6 +47,16 @@ public abstract class CicloDelMes(ApiDePrueba api) : IClassFixture<ApiDePrueba>,
     protected async Task Asignar(int empresa, int medico, DateOnly? desde, DateOnly? hasta = null) =>
         await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/medicos", new AsignacionDatos(medico, desde, hasta))).Leer<EmpresaDetalle>();
 
+    protected async Task Ordenar(int empresa, string numero, int titular, DateOnly desde, DateOnly? hasta = null) =>
+        await (await Admin.PostAsJsonAsync($"/api/empresas/{empresa}/ordenes", new OrdenDatos(numero, desde, hasta, titular))).Leer<EmpresaDetalle>();
+
+    /// <summary>Le pone fecha de fin a la orden con la que nace la empresa.</summary>
+    protected async Task Terminar(int empresa, int titular, DateOnly hasta)
+    {
+        var orden = (await (await Admin.GetAsync($"/api/empresas/{empresa}")).Leer<EmpresaDetalle>()).Ordenes.Single(o => o.Numero == "OS-1").Id;
+        await (await Admin.PutAsJsonAsync($"/api/empresas/{empresa}/ordenes/{orden}", new OrdenDatos("OS-1", Inicio, hasta, titular))).Leer<EmpresaDetalle>();
+    }
+
     protected async Task<List<MovimientoDto>> Historial(int reporte) =>
         await (await Supervisor.GetAsync($"/api/reportes/{reporte}/historial")).Leer<List<MovimientoDto>>();
 

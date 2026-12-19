@@ -15,21 +15,22 @@ public enum EstadoReporte
     Cerrado
 }
 
-/// <summary>El reporte de una empresa en un mes. Es dueño de las entregas: todo cambio pasa por aquí y queda en el historial.</summary>
+/// <summary>El reporte de una orden de servicio en un mes. Es dueño de las entregas: todo cambio pasa por aquí y queda en el historial.</summary>
 public sealed class Reporte
 {
     private readonly List<Entrega> _entregas = [];
     private readonly List<Movimiento> _movimientos = [];
 
-    private Reporte(int empresaId, Mes mes, string ordenNumero, int titularId)
+    private Reporte(int empresaId, int ordenId, Mes mes, string ordenNumero, int titularId)
     {
         EmpresaId = empresaId;
+        OrdenId = ordenId;
         Mes = mes;
         OrdenNumero = ordenNumero;
         TitularId = titularId;
     }
 
-    public Reporte(Empresa empresa, Mes mes, OrdenServicio orden, Autor autor) : this(empresa.Id, mes, orden.Numero, orden.TitularId)
+    public Reporte(Empresa empresa, Mes mes, OrdenServicio orden, Autor autor) : this(empresa.Id, orden.Id, mes, orden.Numero, orden.TitularId)
     {
         Anotar(new Movimiento(Accion.Abierto, autor));
         Incluir([orden.TitularId]);
@@ -38,9 +39,11 @@ public sealed class Reporte
     public int Id { get; private set; }
     public int EmpresaId { get; private set; }
     public Empresa Empresa { get; private set; } = null!;
+    public int OrdenId { get; private set; }
+    public OrdenServicio Orden { get; private set; } = null!;
     public Mes Mes { get; private set; }
 
-    /// <summary>La orden y el titular de ese mes. No cambian aunque después cambien en la empresa.</summary>
+    /// <summary>El número de la orden y el titular de ese mes. No cambian aunque después cambien en la empresa.</summary>
     public string OrdenNumero { get; private set; }
     public int TitularId { get; private set; }
 

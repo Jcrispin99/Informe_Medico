@@ -22,6 +22,25 @@ namespace InfMen.Api.Datos.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Explicacion", b =>
+                {
+                    b.Property<int>("EntregaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Regla")
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("EntregaId", "Regla");
+
+                    b.ToTable("Explicaciones", (string)null);
+                });
+
             modelBuilder.Entity("InfMen.Dominio.Catalogo.Indicador", b =>
                 {
                     b.Property<int>("Id")
@@ -279,25 +298,6 @@ namespace InfMen.Api.Datos.Migraciones
                     b.ToTable("Entregas", (string)null);
                 });
 
-            modelBuilder.Entity("InfMen.Dominio.Reportes.Explicacion", b =>
-                {
-                    b.Property<int>("EntregaId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Regla")
-                        .HasMaxLength(5)
-                        .HasColumnType("nvarchar(5)");
-
-                    b.Property<string>("Texto")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.HasKey("EntregaId", "Regla");
-
-                    b.ToTable("Explicaciones", (string)null);
-                });
-
             modelBuilder.Entity("InfMen.Dominio.Reportes.Movimiento", b =>
                 {
                     b.Property<int>("Id")
@@ -372,6 +372,9 @@ namespace InfMen.Api.Datos.Migraciones
                         .HasMaxLength(7)
                         .HasColumnType("nvarchar(7)");
 
+                    b.Property<int>("OrdenId")
+                        .HasColumnType("int");
+
                     b.Property<string>("OrdenNumero")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -388,11 +391,13 @@ namespace InfMen.Api.Datos.Migraciones
 
                     b.HasIndex("CerradoPorId");
 
+                    b.HasIndex("EmpresaId");
+
                     b.HasIndex("Mes");
 
                     b.HasIndex("TitularId");
 
-                    b.HasIndex("EmpresaId", "Mes")
+                    b.HasIndex("OrdenId", "Mes")
                         .IsUnique();
 
                     b.ToTable("Reportes");
@@ -461,6 +466,15 @@ namespace InfMen.Api.Datos.Migraciones
                         .IsUnique();
 
                     b.ToTable("Usuarios");
+                });
+
+            modelBuilder.Entity("Explicacion", b =>
+                {
+                    b.HasOne("InfMen.Dominio.Reportes.Entrega", null)
+                        .WithMany()
+                        .HasForeignKey("EntregaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("InfMen.Dominio.Catalogo.Indicador", b =>
@@ -532,15 +546,6 @@ namespace InfMen.Api.Datos.Migraciones
                     b.Navigation("Medico");
                 });
 
-            modelBuilder.Entity("InfMen.Dominio.Reportes.Explicacion", b =>
-                {
-                    b.HasOne("InfMen.Dominio.Reportes.Entrega", null)
-                        .WithMany("Explicaciones")
-                        .HasForeignKey("EntregaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("InfMen.Dominio.Reportes.Movimiento", b =>
                 {
                     b.HasOne("InfMen.Dominio.Usuarios.Usuario", "Medico")
@@ -577,6 +582,12 @@ namespace InfMen.Api.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("InfMen.Dominio.Empresas.OrdenServicio", "Orden")
+                        .WithMany()
+                        .HasForeignKey("OrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("InfMen.Dominio.Usuarios.Usuario", null)
                         .WithMany()
                         .HasForeignKey("TitularId")
@@ -586,6 +597,8 @@ namespace InfMen.Api.Datos.Migraciones
                     b.Navigation("CerradoPor");
 
                     b.Navigation("Empresa");
+
+                    b.Navigation("Orden");
                 });
 
             modelBuilder.Entity("InfMen.Dominio.Reportes.Valor", b =>
@@ -619,8 +632,6 @@ namespace InfMen.Api.Datos.Migraciones
 
             modelBuilder.Entity("InfMen.Dominio.Reportes.Entrega", b =>
                 {
-                    b.Navigation("Explicaciones");
-
                     b.Navigation("Valores");
                 });
 

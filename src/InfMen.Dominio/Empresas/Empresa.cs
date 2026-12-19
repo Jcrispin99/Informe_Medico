@@ -103,12 +103,12 @@ public sealed class Empresa
         return true;
     }
 
-    /// <summary>La orden de ese mes. Si hubo cambio de orden, la última.</summary>
-    public OrdenServicio? OrdenDe(Mes mes) => _ordenes.Where(o => o.Periodo.SeCruzaCon(mes.Periodo)).MaxBy(o => o.FechaContratacion);
+    /// <summary>Las órdenes vigentes algún día de ese mes. Cada una tiene su propio reporte.</summary>
+    public IEnumerable<OrdenServicio> OrdenesDe(Mes mes) => _ordenes.Where(o => o.Periodo.SeCruzaCon(mes.Periodo));
 
-    /// <summary>Los médicos activos que atendieron a la empresa algún día de ese mes.</summary>
-    public IEnumerable<int> MedicosDe(Mes mes) =>
-        _asignaciones.Where(a => a.Medico.Activo && a.Periodo.SeCruzaCon(mes.Periodo)).Select(a => a.MedicoId).Distinct();
+    /// <summary>Los médicos activos que atendieron a la empresa algún día de ese mes en que la orden estaba vigente.</summary>
+    public IEnumerable<int> MedicosDe(Mes mes, OrdenServicio orden) =>
+        _asignaciones.Where(a => a.Medico.Activo && a.Periodo.SeCruzaCon(mes.Periodo) && a.Periodo.SeCruzaCon(orden.Periodo)).Select(a => a.MedicoId).Distinct();
 
     private void Revisar()
     {
@@ -122,9 +122,6 @@ public sealed class Empresa
     {
         var repetido = _ordenes.GroupBy(o => o.Numero, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (repetido is not null) throw new DuplicadoException($"La empresa ya tiene la orden {repetido.Key}.");
-
-        if (Periodo.PrimerCruce(_ordenes, o => o.Periodo) is var (antes, despues))
-            throw new ReglaIncumplidaException($"Las órdenes {antes.Numero} y {despues.Numero} se cruzan en fechas. Ponle fecha de fin a {antes.Numero} antes de que empiece la otra.");
     }
 
     private void RevisarAsignaciones()

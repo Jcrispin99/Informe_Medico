@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InfMen.Api.Reportes;
 
-/// <summary>Crea el reporte del mes de cada empresa activa con orden de servicio. Se puede repetir: solo agrega lo que falta.</summary>
+/// <summary>Crea el reporte del mes de cada orden de servicio vigente, en las empresas activas. Se puede repetir: solo agrega lo que falta.</summary>
 public static class AperturaDeMes
 {
     private const int Intentos = 3;
@@ -36,13 +36,12 @@ public static class AperturaDeMes
     {
         var empresas = await db.Empresas.Where(e => e.Activa).Include(e => e.Ordenes).Include(e => e.Asignaciones).ThenInclude(a => a.Medico)
             .AsSplitQuery().ToListAsync(cancelacion);
-        var abiertos = await db.Reportes.Where(r => r.Mes == mes).Include(r => r.Entregas).ToDictionaryAsync(r => r.EmpresaId, cancelacion);
+        var abiertos = await db.Reportes.Where(r => r.Mes == mes).Include(r => r.Entregas).ToDictionaryAsync(r => r.OrdenId, cancelacion);
 
-        foreach (var empresa in empresas)
+        foreach (var (empresa, orden) in empresas.SelectMany(e => e.OrdenesDe(mes), (e, o) => (e, o)))
         {
-            if (empresa.OrdenDe(mes) is not { } orden) continue;
-            if (!abiertos.TryGetValue(empresa.Id, out var reporte)) db.Add(reporte = new Reporte(empresa, mes, orden, autor));
-            reporte.Incluir(empresa.MedicosDe(mes));
+            if (!abiertos.TryGetValue(orden.Id, out var reporte)) db.Add(reporte = new Reporte(empresa, mes, orden, autor));
+            reporte.Incluir(empresa.MedicosDe(mes, orden));
         }
 
         await db.SaveChangesAsync(cancelacion);

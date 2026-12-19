@@ -25,7 +25,7 @@ public sealed class OrdenServicio
     public DateOnly? FechaFin { get; private set; }
     public int TitularId { get; private set; }
 
-    /// <summary>El médico que llena los datos de toda la empresa.</summary>
+    /// <summary>El médico que llena los datos de toda la orden: trabajadores, accidentes, descansos.</summary>
     public Usuario Titular { get; private set; } = null!;
 
     internal Periodo Periodo => new(FechaContratacion, FechaFin);
