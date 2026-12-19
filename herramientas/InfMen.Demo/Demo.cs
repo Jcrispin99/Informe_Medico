@@ -33,7 +33,7 @@ internal static class Demo
         ("Servicios Lima Este S.A.C.", "ana", null, 40, Queda.SinOrden)
     ];
 
-    /// <summary>Esta tiene además otra orden a la vez, con otros trabajadores y otro titular.</summary>
+    /// <summary>Esta tiene además otra orden a la vez, con otros trabajadores y otro titular, que solo atiende esa.</summary>
     private static readonly (string Empresa, string Titular) OtraOrden = ("Constructora Los Pinos S.A.C.", "rosa");
 
     private static async Task Main()
@@ -90,7 +90,9 @@ internal static class Demo
 
         foreach (var e in Empresas) await Registrar(admin, e.Nombre, medicos[e.Titular].Id, e.Otro is null ? null : medicos[e.Otro].Id, conOrden: e.Queda != Queda.SinOrden);
         var conOtraOrden = (await (await admin.GetAsync("/api/empresas")).Leer<List<EmpresaResumen>>()).Single(e => e.RazonSocial == OtraOrden.Empresa).Id;
-        await Exigir(admin.PostAsJsonAsync($"/api/empresas/{conOtraOrden}/ordenes", new OrdenDatos("OS-200", Inicio, null, medicos[OtraOrden.Titular].Id)));
+        var (titular, rutaDeOtra) = (medicos[OtraOrden.Titular].Id, $"/api/empresas/{conOtraOrden}");
+        var deOtra = await (await Exigir(admin.PostAsJsonAsync($"{rutaDeOtra}/ordenes", new OrdenDatos("OS-200", Inicio, null, titular)))).Leer<EmpresaDetalle>();
+        await Exigir(admin.PutAsJsonAsync($"{rutaDeOtra}/medicos/{deOtra.Medicos.Single(m => m.Medico.Id == titular).Id}", new AsignacionDatos(titular, Inicio, null, [deOtra.Ordenes.Single(o => o.Numero == "OS-200").Id])));
         var mes = Pasado;
         for (var i = 1; i < MesesConHistoria; i++) mes = mes.Anterior;
         for (var i = 0; i < MesesConHistoria; i++, mes = Mes.De(mes.Ultimo.AddDays(1)))

@@ -156,6 +156,23 @@ ser "$de_luis"
 verificar "la empresa suma sus dos órdenes" "OS-1 OS-2 27 250" \
   "$(curl "${con_token[@]}" "$url/api/reportes/empresa/$empresa?mes=2026-10" | campo '(lambda i: " ".join([o["numero"] for o in d["ordenes"]]+[str(i["1.1.1"]["total"]), str(i["0.2"]["total"])]))({x["codigo"]: x for x in d["indicadores"]})')"
 
+# Una orden sin titular espera a que lo tenga. Beto atiende solo la suya, así que en la nueva no llena.
+ser "$token"
+empresa_ahora=$(crear "empresas/$empresa/ordenes" '{"numero":"OS-3","fechaContratacion":"2026-10-25"}')
+de_empresa() { campo "$1" <<<"$empresa_ahora"; }
+orden_2=$(de_empresa '[o["id"] for o in d["ordenes"] if o["numero"] == "OS-2"][0]')
+orden_3=$(de_empresa '[o["id"] for o in d["ordenes"] if o["numero"] == "OS-3"][0]')
+asignacion_beto=$(de_empresa "[m['id'] for m in d['medicos'] if m['medico']['id'] == $beto][0]")
+verificar "la orden sin titular espera, y dice qué le falta" "OS-3 Titular" \
+  "$(crear reportes/abrir '{"mes":"2026-10"}' | campo '" ".join(s["ordenNumero"]+" "+s["falta"] for s in d["sinReporte"])')"
+curl "${con_token[@]}" -X PUT -o /dev/null -d "{\"ordenes\":[$orden_2]}" "$url/api/empresas/$empresa/medicos/$asignacion_beto"
+curl "${con_token[@]}" -X PUT -o /dev/null -d "{\"numero\":\"OS-3\",\"fechaContratacion\":\"2026-10-25\",\"titularId\":$medico}" "$url/api/empresas/$empresa/ordenes/$orden_3"
+verificar "con titular abre, solo con quien la atiende" "OS-1 2 OS-2 2 OS-3 1" \
+  "$(crear reportes/abrir '{"mes":"2026-10"}' | campo '" ".join(r["ordenNumero"]+" "+str(len(r["entregas"])) for r in d["reportes"])')"
+reporte_3=$(crear reportes/abrir '{"mes":"2026-10"}' | campo 'd["reportes"][2]["id"]')
+ser "$de_beto"
+verificar "y quien no la atiende no ve su reporte" "404" "$(curl "${con_token[@]}" -o /dev/null -w '%{http_code}' "$url/api/reportes/$reporte_3")"
+
 kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
 if [ "${1:-}" = "--abierta" ]; then url=http://localhost:5080; encender Development "$url"; else encender Production "$url"; fi
 abierto() { curl "${con_token[@]}" "$url/api/reportes" | campo 'd["reportes"][0]["estado"]' | grep -q Abierto; }
