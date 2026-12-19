@@ -90,14 +90,27 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
     {
         var (empresa, medicos) = await Preparar();
         await Ordenar(empresa, "OS-2", medicos[0].Id, Inicio);
+        await Ordenar(empresa, "OS-3", medicos[0].Id, Inicio);
         var reportes = await AbrirTodas(empresa);
         // Llega con el mes ya abierto, así que todavía no tiene entregas: solo cuenta su asignación.
         var soloUna = await Contratar(empresa, Inicio, null, "OS-2");
+        var deDos = await Contratar(empresa, Inicio, null, "OS-2", "OS-3");
         var deTodas = await Contratar(empresa, Inicio);
-        async Task<HttpStatusCode> Pide(Medico medico, string orden) => (await medico.Cliente.GetAsync($"/api/reportes/{reportes[orden].Id}")).StatusCode;
+        async Task<string[]> Ve(Medico medico)
+        {
+            var vistas = new List<string>();
+            foreach (var (numero, reporte) in reportes.OrderBy(r => r.Key))
+            {
+                var estado = (await medico.Cliente.GetAsync($"/api/reportes/{reporte.Id}")).StatusCode;
+                if (estado == HttpStatusCode.OK) vistas.Add(numero);
+                else Assert.Equal(HttpStatusCode.NotFound, estado);
+            }
+            return [.. vistas];
+        }
 
-        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (await Pide(soloUna, "OS-1"), await Pide(soloUna, "OS-2")));
-        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (await Pide(deTodas, "OS-1"), await Pide(deTodas, "OS-2")));
+        Assert.Equal(["OS-2"], await Ve(soloUna));
+        Assert.Equal(["OS-2", "OS-3"], await Ve(deDos));
+        Assert.Equal(["OS-1", "OS-2", "OS-3"], await Ve(deTodas));
     }
 
     [Fact]
@@ -108,7 +121,9 @@ public sealed class PorOrdenPruebas(ApiDePrueba api) : CicloDelMes(api)
 
         var tablero = await Abrir();
         Assert.Equal("OS-1", Assert.Single(tablero.Reportes, r => r.Empresa.Id == empresa).OrdenNumero);
-        Assert.Equal(("OS-2", QueFalta.Titular), tablero.SinReporte.Where(e => e.Id == empresa).Select(e => (e.OrdenNumero, e.Falta)).Single());
+        var espera = Assert.Single(tablero.SinReporte, e => e.Id == empresa);
+        Assert.Equal(("OS-2", QueFalta.Titular), (espera.OrdenNumero, espera.Falta));
+        Assert.Contains("médico titular", espera.Motivo);
 
         await Nombrar(empresa, "OS-2", medicos[0].Id);
         Assert.Equal(medicos[0].Id, TitularDe((await AbrirTodas(empresa))["OS-2"]));
