@@ -154,6 +154,31 @@ describe('la ficha de una empresa', () => {
     expect(screen.getByRole('heading', { name: 'Órdenes de servicio' })).toBeVisible();
   });
 
+  test('cuenta las partes listas, y basta un médico que atienda hoy', async () => {
+    const antiguo = { id: 51, medico: LUIS, desde: '2020-01-01', hasta: '2020-12-31', ordenes: [] };
+    await abrirFicha(empresa({ medicos: [...empresa().medicos, antiguo] }));
+    expect(partes()).toEqual(['DatosListo', 'LogoSin logo', 'Órdenes de servicioListo', 'MédicosListo']);
+    expect(screen.getByText('/4').parentElement).toHaveTextContent('3/4');
+  });
+
+  test('cada parte muestra solo lo suyo', async () => {
+    await abrirFicha();
+    const deCadaParte = () => ({
+      datos: screen.queryByRole('button', { name: 'Guardar los datos' }) !== null,
+      logo: screen.queryByLabelText('Imagen del logo') !== null,
+      ordenes: screen.queryByRole('button', { name: 'Agregar una orden' }) !== null,
+      medicos: screen.queryByRole('button', { name: 'Asignar un médico' }) !== null,
+    });
+    const NADA = { datos: false, logo: false, ordenes: false, medicos: false };
+    expect(deCadaParte()).toEqual({ ...NADA, datos: true });
+    await pulsar(/^Logo/);
+    expect(deCadaParte()).toEqual({ ...NADA, logo: true });
+    await pulsar(/^Órdenes/);
+    expect(deCadaParte()).toEqual({ ...NADA, ordenes: true });
+    await pulsar(/^Médicos/);
+    expect(deCadaParte()).toEqual({ ...NADA, medicos: true });
+  });
+
   test('a una orden que ya terminó no se le pide titular', async () => {
     const [orden] = empresa().ordenes;
     await abrirFicha(empresa({ ordenes: [orden!, { ...orden!, id: 61, numero: 'OS-9', fechaContratacion: '2020-01-01', fechaFin: '2020-12-31', titular: null }] }));
@@ -266,6 +291,8 @@ describe('los médicos de una empresa', () => {
     const pedidos = await enMedicos(empresa({ ordenes: [empresa().ordenes[0]!, OS16] }), { 'POST empresas/1/medicos': empresa() });
     await pulsar('Asignar un médico');
     expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
+    expect(screen.getByLabelText('Atiende desde (opcional)')).toHaveAccessibleDescription('Déjalo vacío si atiende siempre.');
+    expect(screen.queryByText(/Los meses ya abiertos no cambian/)).toBeNull();
     await userEvent.selectOptions(screen.getByLabelText('Médico'), 'Luis Soto');
     await marcar('OS-15');
     await marcar('OS-16');
@@ -280,6 +307,7 @@ describe('los médicos de una empresa', () => {
     const pedidos = await enMedicos(empresa({ ordenes: [empresa().ordenes[0]!, OS16], medicos: [{ ...ANA_ASIGNADA!, ordenes: [60] }] }), { 'PUT empresas/1/medicos/50': empresa() });
     await pulsar('Cambiar fechas y órdenes de Ana Ruiz');
     expect(marcadas()).toEqual(['OS-15']);
+    expect(screen.getByText(/Los meses ya abiertos no cambian/)).toBeVisible();
     await marcar('OS-15');
     expect(marcadas()).toEqual(['Todas, también las que se agreguen después']);
     await marcar('OS-16');
@@ -384,6 +412,28 @@ describe('las órdenes de servicio', () => {
     await pulsar('Guardar la orden');
     expect(await screen.findByText(/^Sin titular/)).toHaveTextContent('Sin titular: no abre su mes. Desde el 1 de enero de 2026');
     expect(pedidos).toEqual([['POST empresas/1/ordenes', { numero: 'OS-15', titularId: null, fechaContratacion: '2026-01-01', fechaFin: null }]]);
+  });
+
+  test('a una orden sin titular se le elige después, sin perder sus otros datos', async () => {
+    const sinTitular = { ...empresa().ordenes[0]!, fechaFin: '2026-12-31', titular: null };
+    const pedidos = await enOrdenes(empresa({ ordenes: [sinTitular] }), { 'PUT empresas/1/ordenes/60': empresa({ ordenes: [{ ...sinTitular, titular: MEDICOS[0]! }] }) });
+    await pulsar('Cambiar la orden OS-15');
+    const titular = screen.getByLabelText('Médico titular (opcional)');
+    expect(titular).toHaveValue('');
+    expect(titular).toHaveAccessibleDescription(/Sin titular, la orden no abre su mes/);
+    await userEvent.selectOptions(titular, 'Ana Ruiz');
+    await pulsar('Guardar la orden');
+    expect(await screen.findByText(/^Titular: Ana Ruiz/)).toBeVisible();
+    expect(pedidos).toEqual([['PUT empresas/1/ordenes/60', { numero: 'OS-15', titularId: 20, fechaContratacion: '2026-01-01', fechaFin: '2026-12-31' }]]);
+    expect(screen.queryByRole('button', { name: 'Guardar la orden' })).toBeNull();
+  });
+
+  test('cancelar cierra la orden sin guardar', async () => {
+    const pedidos = await enOrdenes();
+    await pulsar('Cambiar la orden OS-15');
+    await pulsar('Cancelar');
+    expect(screen.queryByRole('button', { name: 'Guardar la orden' })).toBeNull();
+    expect(pedidos).toEqual([]);
   });
 
   test('con médicos, el titular se puede dejar para después o quitar', async () => {
