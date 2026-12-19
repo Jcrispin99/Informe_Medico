@@ -172,6 +172,7 @@ verificar "con titular abre, solo con quien la atiende" "OS-1 2 OS-2 2 OS-3 1" \
 reporte_3=$(crear reportes/abrir '{"mes":"2026-10"}' | campo 'd["reportes"][2]["id"]')
 ser "$de_beto"
 verificar "y quien no la atiende no ve su reporte" "404" "$(curl "${con_token[@]}" -o /dev/null -w '%{http_code}' "$url/api/reportes/$reporte_3")"
+ser "$de_luis"
 
 kill "$api_pid"; wait "$api_pid" 2>/dev/null || true
 if [ "${1:-}" = "--abierta" ]; then url=http://localhost:5080; encender Development "$url"; else encender Production "$url"; fi

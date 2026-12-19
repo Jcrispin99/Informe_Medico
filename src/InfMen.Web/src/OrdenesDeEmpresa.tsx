@@ -21,7 +21,7 @@ export function OrdenesDeEmpresa({ empresa, cambiar }: { empresa: Empresa; cambi
     { nombre: 'fechaFin', etiqueta: 'Fecha de fin', tipo: 'date', opcional: true, valor: orden?.fechaFin ?? null },
     ...(titulares(orden).length ? [{ nombre: 'titularId' as const, etiqueta: 'Médico titular', opcional: true, valor: orden?.titular?.id ?? null, opciones: titulares(orden), ayuda: 'Llena los datos de toda la orden, como trabajadores y accidentes. Debe atenderla hasta que termine. Sin titular, la orden no abre su mes.' }] : []),
   ];
-  const pie = (orden?: Orden) => !titulares(orden).length && <p className="suave">Cuando asignes a sus médicos, vuelve aquí para elegir quién es el titular. Hasta entonces, la orden no abre su mes.</p>;
+  const pie = (orden?: Orden) => !titulares(orden).length && <p className="suave">Cuando asignes a quien la atienda, vuelve aquí para elegir a su titular. Hasta entonces, la orden no abre su mes.</p>;
   const guardar = (metodo: 'POST' | 'PUT', ruta: string) => async ({ titularId, ...resto }: Valores<Dato>) => {
     await cambiar(metodo, ruta, { ...resto, titularId: titularId ? Number(titularId) : null });
     cerrar();

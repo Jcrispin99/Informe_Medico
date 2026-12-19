@@ -378,7 +378,7 @@ describe('las órdenes de servicio', () => {
     const pedidos = await enOrdenes(empresa({ medicos: [], ordenes: [] }), { 'POST empresas/1/ordenes': sinTitular });
     await pulsar('Agregar una orden');
     expect(screen.queryByLabelText(/Médico titular/)).toBeNull();
-    expect(screen.getByText(/Cuando asignes a sus médicos/)).toBeVisible();
+    expect(screen.getByText(/Cuando asignes a quien la atienda/)).toBeVisible();
     await escribir('Número de orden', 'OS-15');
     await escribir('Fecha de contratación', '2026-01-01');
     await pulsar('Guardar la orden');
@@ -402,6 +402,7 @@ describe('las órdenes de servicio', () => {
     expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz']);
     await pulsar('Cambiar la orden OS-16');
     expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz', 'Luis Soto']);
+    expect(screen.queryByText(/Cuando asignes a quien la atienda/)).toBeNull();
     await pulsar('Cancelar');
     await pulsar('Agregar una orden');
     expect(titulares()).toEqual(['Todavía no', 'Ana Ruiz']);
